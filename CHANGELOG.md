@@ -6,6 +6,53 @@ el proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [0.3.0] - 2026-12-18
+
+### Añadido
+- M2: `medir` y `recortar` por CLI y menú Capacidad, conservando el menú raíz
+  y la ayuda breve ES. Planes traducidos y JSON `schema: 1` independiente del idioma.
+- F3 probe destructivo con frase TTY y segunda declaración VACIO/RESPALDO,
+  bloque entero desmontado, descriptor exclusivo fijado e identidad por fase.
+  Normalización de unidades y bloques exactos; MB/GB de F3 son binarios.
+- Corroboración secuencial de memoria acotada: nonce/LBA/hash por sector,
+  pasada completa antes de lectura fría, vaciado de caché y reapertura;
+  inferencia de alias y revalidación del prefijo/frontera con nueva semilla.
+  Sano → 0; descarte/alias estable → 1; EIO ambiguo/desacuerdo → 3 sin prefijo.
+- F3 write/read sobre volumen desechable ya montado por el usuario, sin root,
+  sin formatear ni sobrescribir archivos existentes; aviso del riesgo de alias,
+  doble consentimiento y directorio privado de prueba conservado. El resultado
+  solo certifica espacio libre, nunca un prefijo del dispositivo.
+- Sin F3 → 2 con paquete f3 sugerido y degradación explícita a superficie RO,
+  que no demuestra capacidad real. No se instala nada ni se cambia de motor.
+- Recorte M2 exclusivamente `--dry-run --informe`: informe regular acotado y
+  vinculado a identidad, margen entero en MiB, redondeo hacia abajo y extremo
+  exclusivo. Rechazo de GPT sobre falsos y de colisiones primarias/secundarias;
+  reservas GPT sana exacta y límite MBR. Ninguna escritura de tabla ni en cola falsa.
+- Tests de capacidad, F3 y recorte; banco opt-in con loop propio de 64 MiB,
+  descarte/alias desde 16 MiB, EIO irregular, plan hasta 15 MiB y teardown;
+  integración adicional F3 real y volumen ext4 sintético sin privilegios.
+- Guías ES/EN y 12 mensajes bilingües con respaldo duro comprobado.
+
+### Corregido
+- Revalidación destructiva de loops: después de escribir, el mtime del backing
+  cambia legítimamente; se mantienen device/inode/tamaño/diskseq y se captura
+  la huella final para el informe. Antes de escribir se exige la huella completa.
+- Informes de recorte: rechazo de enlaces, alias al origen, FIFO/no regulares y
+  lectura limitada a 1 MiB, también frente a sustitución entre metadatos y apertura.
+
+### Verificación
+- Bash, catálogos (61 claves), py_compile y diff --check aprobados.
+- Discover: 119 tests, 109 aprobados y diez integraciones omitidas sin opt-in.
+- FORJA_LOOP=1 con root: siete pruebas M2 aprobadas, sin skips; F3 9.0 real desde
+  paquete extraído en scratch, sin instalar. Sano/64 MiB → 0, descarte/alias de
+  16 MiB → 1 y recorte de 15 MiB, EIO → 3. F3 write/read real EN aprobado.
+- Regresión M1 de loops: clon y teardown aprobados; extracción FAT real sigue
+  omitida por falta de mtools (dobles/verificación nativa aprobados).
+- Diff automático de menú raíz/prompts y --help ES contra 548ba89 sin cambios;
+  humo EN real, cancelación, ausencia de F3 y salida desconocida aprobados.
+- Pospuesto por alcance M2: aplicar recorte/tabla en metal (M3), fallback Python
+  autónomo sin F3 y despliegue en placas. Ningún medio físico utilizado.
+
 ## [0.2.0] - 2026-12-18
 
 ### Añadido

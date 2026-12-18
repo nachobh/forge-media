@@ -68,11 +68,11 @@ preference file at `~/.config/forja-sd/idioma`. Precedence: `--lang` >
 
 ## Project status
 
-Milestone M1: `analizar`, `superficie`, `checksum`, `clonar`, and `fat32`, plus
-tool inventory, i18n and the safety barrier. New leaves live under Diagnostics
-(analyze/surface/checksum) and Rescue (clone/FAT32), as specified by the plan;
-Capacity remains pending. The short M0 help is preserved unchanged.
-Next milestones: real capacity, partitions, bootloaders, QEMU and verified writes.
+Milestone M2: `medir` and `recortar` under Capacity, alongside M1 diagnostics
+and rescue. Truncation only produces plans; it neither writes tables nor
+publishes to physical media. The inherited short help is preserved to keep
+the existing Spanish interface; new arguments are documented below.
+Next milestones: partitions, bootloaders, QEMU and verified writes.
 
 ## Analysis and rescue (M1)
 
@@ -115,6 +115,60 @@ phrase in a TTY, a stable identity and occupancy checks before and after each
 phase. Nothing writes to physical media. JSON codes and reasons are not
 translated; interfaces are.
 
+## Real capacity and safe truncation (M2)
+
+```bash
+# Metadata/plan only; replace PATH with the explicitly selected whole block.
+./forja_sd.sh --tipo medir --dispositivo PATH --dry-run
+# Destructive: TTY, MEDIR name bytes phrase, then VACIO or RESPALDO.
+./forja_sd.sh --tipo medir --dispositivo PATH --json > measurement.json
+# As an unprivileged user, disposable volume already mounted by you:
+./forja_sd.sh --tipo medir --volumen /media/user/TEST --json
+./forja_sd.sh --tipo recortar --dispositivo PATH --informe measurement.json --margen-mib 1 --tabla mbr --dry-run
+```
+
+Never write-test the only original: rescue first. `f3probe --destructive` runs
+against an exclusive descriptor with revalidated identity. Sizes come from
+exact block counts and units, not external exit codes or rounded decimals.
+F3 8/9 label powers of 1024 as MB/GB. Results are then corroborated with a
+per-sector pattern (nonce, LBA and hash), a complete write pass before reading,
+fsync, cache flushing and reopening; a fresh seed verifies the prefix and its
+boundaries. This may take much longer than f3probe alone. Stable discarded tails
+or modulo-N aliasing → counterfeit/1; healthy → 0; scattered EIO, unknown F3
+output, unverified caches or disagreement → inconclusive/3 without a prefix.
+
+`--volumen` does not format or overwrite existing files: `f3write` fills free
+space in a new private directory, then `f3read` verifies it. Fake media may still
+alias onto existing data, so VACIO/RESPALDO is required here too. It neither
+mounts nor unmounts anything, rejects system volumes, requires an unprivileged
+user and retains test files (their directory is reported). This only tests free
+space: neither success nor failure establishes a contiguous device prefix or
+allows truncation. `medir --imagen` supports plans only: actual f3probe execution
+requires an unmounted whole block device.
+
+Without F3, execution returns 2 and suggests package `f3`. Nothing is installed
+and no engine is silently substituted. Explicit degradation: `--tipo superficie`
+with the same target for read-only inspection; this cannot prove real capacity.
+The Python engine corroborates F3, but is not a standalone M2 fallback.
+
+`recortar` requires `--dry-run` and an original JSON report bound to the current
+path, identity, sector size and advertised size. It only reads that bounded
+report, never the medium contents. Exclusive end = verified prefix minus
+`--margen-mib` (integer, default 1), rounded down to MiB. It does not change
+firmware, erase signatures or discard blocks, and never proposes writes into
+the fake tail. The proposed table is new, not an in-place filesystem shrink:
+rescue/recreate first. GPT is rejected on counterfeit media and whenever the
+primary or secondary headers/arrays collide with the limit. GPT is allowed only
+for healthy exact-size media with margin 0 and both reservations; MBR also
+respects its addressing limit. Never use fraudulent media for unique data.
+
+Stable JSON `schema: 1`: `verdict` (`healthy`, `counterfeit`, `inconclusive`),
+`rc`, `scope` (`device`, `free_space`), `advertised_bytes`, `measured_bytes`,
+`verified_prefix_bytes`, `mechanism` (`discard`, `alias`, null). Plans include
+`safe_end_bytes`, exclusive partition ends, `plan_only: true` and `writes: []`.
+A valid plan returns 0, not proof of execution. `--json --dry-run` emits JSON
+without a textual prefix; otherwise the plan is translated.
+
 ## Isolated tests
 
 ```bash
@@ -122,6 +176,7 @@ bash -n forja_sd.sh
 python3 i18n.py --comprobar
 python3 -m unittest discover -v
 sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_rescate
+sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_falsa
 ```
 
 Normal tests use 64 MiB sparse files, isolated HOME/XDG and command doubles,
@@ -130,6 +185,15 @@ private mount namespace, util-linux and gddrescue; real extraction also requires
 mtools. It only creates new loops backed by its own images, verifies backing
 inodes and releases its resources even on exceptions. A skipped integration is
 not a passed verification.
+
+`test_loop_falsa` tests healthy 64 MiB, discarded/aliased 16 MiB and irregular EIO
+with a test-only I/O adapter, never `--sizelimit` as counterfeit simulation.
+It checks a 15 MiB truncation plan and teardown on exceptions. With F3 available,
+it also exercises real f3probe and real f3write/f3read on synthetic ext4 mounted
+in a private namespace, dropping privileges for volume mode. For an extracted
+package without installation, `FORJA_F3_TEST_DIR=/path/to/bin` selects its binaries
+in tests only; production ignores that variable. These two tests skip when their
+binaries are unavailable.
 
 ## License
 

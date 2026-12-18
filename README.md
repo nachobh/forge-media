@@ -68,11 +68,11 @@ preferencia > es. Para colaborar con traducciones: localiza la clave en
 
 ## Estado del proyecto
 
-Hito M1: `analizar`, `superficie`, `checksum`, `clonar` y `fat32`, además de
-herramientas, i18n y barrera de seguridad. Las hojas se encuentran en
-Diagnóstico (analizar/superficie/checksum) y Rescate (clonar/FAT32), según el
-plan; Capacidad sigue pendiente. La ayuda breve de M0 se conserva sin cambios.
-Siguientes hitos: medir capacidad real, particiones, cargadores, QEMU y grabado.
+Hito M2: `medir` y `recortar` en Capacidad, además del diagnóstico y rescate
+M1. El recorte solo produce planes; no escribe tablas ni publica en metal.
+La ayuda breve heredada se conserva para mantener la interfaz ES existente;
+los argumentos nuevos se documentan abajo. Siguientes hitos: particiones,
+cargadores, QEMU y grabado.
 
 ## Análisis y rescate (M1)
 
@@ -114,6 +114,60 @@ Para leer bloques reales se exige frase exacta en TTY, identidad estable y
 comprobación de ocupación antes y después de cada fase. No se escribe en metal.
 Los códigos y razones JSON no se traducen; las interfaces sí.
 
+## Capacidad real y recorte seguro (M2)
+
+```bash
+# Solo metadatos/plan; sustituye RUTA por el bloque entero elegido explícitamente.
+./forja_sd.sh --tipo medir --dispositivo RUTA --dry-run
+# Destructivo: en TTY, frase MEDIR nombre bytes y VACIO o RESPALDO.
+./forja_sd.sh --tipo medir --dispositivo RUTA --json > medida.json
+# Como usuario sin privilegios, volumen desechable ya montado por ti:
+./forja_sd.sh --tipo medir --volumen /media/usuario/PRUEBA --json
+./forja_sd.sh --tipo recortar --dispositivo RUTA --informe medida.json --margen-mib 1 --tabla mbr --dry-run
+```
+
+Nunca pruebes escribiendo sobre el único original: rescata antes. `f3probe
+--destructive` se ejecuta con descriptor exclusivo e identidad revalidada.
+Su tamaño se interpreta por bloques exactos y unidad, no por el rc externo
+ni por decimales redondeados. F3 8/9 etiqueta potencias de 1024 como MB/GB.
+Después se corrobora con patrón por sector (nonce, LBA y hash), pasada completa
+antes de leer, fsync, vaciado de caché y reapertura; nueva semilla para verificar
+el prefijo y sus bordes. Esto puede tardar mucho más que f3probe solo.
+Descarte estable o alias módulo N → falso/1; sano → 0; EIO disperso, salida F3
+desconocida, caché no verificable o desacuerdo → inconcluyente/3 sin prefijo.
+
+`--volumen` no formatea ni sobrescribe archivos existentes: `f3write` llena
+el espacio libre en un directorio privado nuevo y después `f3read` verifica.
+El medio falso sí puede aliasar sobre datos previos: exige también declaración
+VACIO/RESPALDO. No monta ni desmonta nada, rechaza volúmenes del sistema, exige
+usuario sin privilegios y conserva los archivos de prueba (ruta en el informe).
+Solo prueba espacio libre; ni su éxito ni sus errores determinan un prefijo
+contiguo del dispositivo y no permiten recorte. `medir --imagen` solo admite
+plan: f3probe real exige un bloque entero desmontado.
+
+Sin F3, ejecución → 2 con paquete `f3` sugerido. No se instala nada ni se cambia
+a otro motor silenciosamente. Degradación explícita: `--tipo superficie` con
+el mismo destino para lectura RO; no demuestra capacidad real. El motor Python
+corrobora F3, pero no se ofrece como fallback autónomo en M2.
+
+`recortar` exige `--dry-run` e informe JSON original vinculado a ruta, identidad,
+sector y tamaño actuales. Solo lee ese informe acotado, no el contenido del
+medio. Extremo exclusivo = prefijo verificado menos `--margen-mib` (entero,
+defecto 1), redondeado hacia abajo a MiB. No cambia firmware, no borra firmas,
+no hace discard y nunca propone escrituras en la cola falsa. La tabla propuesta
+es nueva, no una reducción in situ del FS existente: rescatar/recrear viene antes.
+GPT se rechaza sobre falsos y siempre que cabeceras/arrays primario o secundario
+colisionen con el límite. Solo se admite GPT sana de tamaño exacto y margen 0,
+con ambas reservas; MBR también respeta su límite de direccionamiento.
+Medios fraudulentos nunca son recomendables para datos únicos.
+
+JSON estable `schema: 1`: `verdict` (`healthy`, `counterfeit`, `inconclusive`),
+`rc`, `scope` (`device`, `free_space`), `advertised_bytes`, `measured_bytes`,
+`verified_prefix_bytes`, `mechanism` (`discard`, `alias`, null). El plan incluye
+`safe_end_bytes`, extremos de partición exclusivos, `plan_only: true` y `writes: []`.
+Un plan válido devuelve 0, no certifica ejecución. `--json --dry-run` emite JSON
+sin prefijo textual; sin JSON el plan se traduce.
+
 ## Pruebas aisladas
 
 ```bash
@@ -121,6 +175,7 @@ bash -n forja_sd.sh
 python3 i18n.py --comprobar
 python3 -m unittest discover -v
 sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_rescate
+sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_falsa
 ```
 
 Las pruebas normales usan sparse de 64 MiB, HOME/XDG aislados y dobles, nunca
@@ -129,6 +184,14 @@ namespace privado de montaje, util-linux y gddrescue; la extracción real exige
 además mtools. Solo crea loops nuevos sobre imágenes propias, comprueba backing
 por inode y libera sus recursos incluso con excepción. Una integración omitida
 no equivale a una verificación aprobada.
+
+`test_loop_falsa` prueba sano 64 MiB, descarte/alias de 16 MiB y EIO irregular,
+con adaptador de E/S solo en tests; no usa `--sizelimit` para fingir fraude.
+Comprueba recorte a 15 MiB y teardown ante excepción. Con F3 disponible también
+prueba f3probe real y f3write/f3read real sobre ext4 sintético montado en namespace
+privado, bajando privilegios para el modo volumen. Si se usa un paquete extraído
+sin instalar, `FORJA_F3_TEST_DIR=/ruta/a/bin` selecciona sus binarios solo en tests;
+producción no reconoce esa variable. Estas dos pruebas se omiten sin sus binarios.
 
 ## Licencia
 

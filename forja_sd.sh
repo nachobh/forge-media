@@ -4,7 +4,7 @@
 set -uo pipefail
 export LC_ALL=C
 
-VERSION="0.2.0"
+VERSION="0.3.0"
 SCRIPT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 LANGUI=es
 LANGUI_CLI=
@@ -111,8 +111,8 @@ uso(){
 
 es_modo(){
   case "$1" in
-    herramientas|analizar|superficie|checksum|clonar|fat32) return 0;;
-    imagen|ext4|medir|recortar|\
+    herramientas|analizar|superficie|checksum|clonar|fat32|medir|recortar) return 0;;
+    imagen|ext4|\
     disenar|formatear|importar|vbr|instalar|iso|editar|qemu|matriz|grabar)
       return 1;;
     *) return 2;;
@@ -124,7 +124,10 @@ despachar_extra(){
   local _t
   if es_modo "$modo"; then
     local modulo=extras_analisis.py
-    case "$modo" in clonar|fat32) modulo=extras_rescate.py;; esac
+    case "$modo" in
+      clonar|fat32) modulo=extras_rescate.py;;
+      medir|recortar) modulo=extras_capacidad.py;;
+    esac
     exec python3 "$SCRIPT_DIR/$modulo" "$modo" "$@"
   else
     t _t cli.mode.pending 'modo {modo}: pendiente de hito (implementado: herramientas)' modo "$modo"
@@ -153,7 +156,8 @@ menu(){
       0) exit 0;;
       1) menu_diag;;
       2) menu_rescate;;
-      3|4|5|6|7)
+      3) menu_capacidad;;
+      4|5|6|7)
         t _t1 menu.pending 'apartado disponible en un hito siguiente'
         aviso "$_t1";;
       *) t _t2 menu.group.bad 'grupo desconocido: {group}' group "$g"
@@ -210,14 +214,43 @@ menu_rescate(){
   done
 }
 
+menu_capacidad(){
+  local o= _t=
+  while true; do
+    printf '=== %s ===\n  1) %s\n  2) %s\n  0) %s\n' \
+      "$(tr_ menu.capacity 'Capacidad')" \
+      "$(tr_ capacity.measure 'medir capacidad (F3)')" \
+      "$(tr_ capacity.trim 'recortar (solo plan)')" "$(tr_ menu.back 'Volver')"
+    o=$(preguntar "$(tr_ menu.option 'Opción')" 0) || return 0
+    case "$o" in
+      0) return 0;;
+      1) hoja medir;;
+      2) hoja recortar;;
+      *) t _t menu.option.bad 'opción desconocida: {opt}' opt "$o"; err "$_t";;
+    esac
+  done
+}
+
 hoja(){
-  local modo=$1 tipo= ruta= salida= mapa= ejecutar= modulo=extras_analisis.py
-  tipo=$(preguntar "$(tr_ m1.menu.target 'Destino: 1 imagen, 2 dispositivo, 0 cancelar')" 0) || return 0
-  case "$tipo" in 1) tipo=--imagen;; 2) tipo=--dispositivo;; *) return 0;; esac
+  local modo=$1 tipo= ruta= salida= mapa= ejecutar= modulo=extras_analisis.py informe= margen=
+  if [ "$modo" = medir ]; then
+    tipo=$(preguntar "$(tr_ capacity.method 'Medir: 1 bloque destructivo, 2 volumen montado, 0 cancelar')" 0) || return 0
+    case "$tipo" in 1) tipo=--dispositivo;; 2) tipo=--volumen;; *) return 0;; esac
+  else
+    tipo=$(preguntar "$(tr_ m1.menu.target 'Destino: 1 imagen, 2 dispositivo, 0 cancelar')" 0) || return 0
+    case "$tipo" in 1) tipo=--imagen;; 2) tipo=--dispositivo;; *) return 0;; esac
+  fi
   ruta=$(preguntar "$(tr_ m1.menu.path 'Ruta explícita (vacío cancela)')" '') || return 0
   [ -n "$ruta" ] || return 0
   local -a args=("$modo" "$tipo" "$ruta")
   case "$modo" in
+    medir) modulo=extras_capacidad.py;;
+    recortar)
+      modulo=extras_capacidad.py
+      informe=$(preguntar "$(tr_ capacity.report 'Informe JSON de medida verificada (vacío cancela)')" '') || return 0
+      [ -n "$informe" ] || return 0
+      margen=$(preguntar "$(tr_ capacity.margin 'Margen en MiB')" 1) || return 0
+      args+=(--informe "$informe" --margen-mib "$margen" --dry-run);;
     clonar|fat32)
       modulo=extras_rescate.py
       salida=$(preguntar "$(tr_ m1.menu.output 'Salida nueva (vacío cancela)')" '') || return 0
