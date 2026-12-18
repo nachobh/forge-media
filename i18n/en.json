@@ -111,7 +111,7 @@
   "menu.pending": "section available in a later milestone",
   "menu.rescue": "Rescue",
   "menu.test": "Test (QEMU)",
-  "menu.title": "Forja SD — multiboot medium forge",
+  "menu.title": "Forge Media — multiboot media forge",
   "menu.write": "Write",
   "tools.missing": "  [ ] {bin}: not found (package: {paquete})",
   "tools.plan": "list binaries, packages and degradations (running nothing)",

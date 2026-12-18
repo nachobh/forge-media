@@ -6,6 +6,18 @@ el proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [0.6.1] - 2026-12-18
+### Arreglado (revisión Codex del renombrado)
+- El título interactivo del menú seguía diciendo «Forja SD» en los dos
+  catálogos; pasa a «Forge Media» (literal y catálogos es/en, tests del título
+  actualizados).
+- READMEs: el estado del proyecto distinguía ya el hito funcional (M4/0.5.0)
+  de la versión publicada (renombrado 0.6.0); añadida nota de identificadores
+  heredados (`forja-extlinux/`, `FORJAP01`, IDs de perfil ISO) como contratos
+  de estabilidad. NOTICE describe ahora el alcance completo (SD, USB y discos).
+- `test_f3.py` documenta su limitación: el baseline M1 corre con los catálogos
+  actuales, así que garantiza identidad del script, no del catálogo histórico.
+
 ## [0.6.0] - 2026-12-18
 ### Cambiado
 - El proyecto pasa a llamarse **forge-media** (repo

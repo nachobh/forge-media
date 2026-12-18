@@ -91,7 +91,7 @@ class Respaldo(unittest.TestCase):
             r = subprocess.run(["bash", FORJA], input="0\n",
                                capture_output=True, text=True, env=env,
                                timeout=60, check=False)
-            self.assertIn("=== Forja SD", r.stdout + r.stderr)
+            self.assertIn("=== Forge Media", r.stdout + r.stderr)
 
 
 class Idioma(unittest.TestCase):

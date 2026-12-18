@@ -111,7 +111,7 @@
   "menu.pending": "apartado disponible en un hito siguiente",
   "menu.rescue": "Rescate",
   "menu.test": "Probar (QEMU)",
-  "menu.title": "Forja SD — forjador de medios multiboot",
+  "menu.title": "Forge Media — forjador de medios multiboot",
   "menu.write": "Grabar",
   "tools.missing": "  [ ] {bin}: no encontrada (paquete: {paquete})",
   "tools.plan": "listar binarios, paquetes y degradaciones (sin ejecutar nada)",

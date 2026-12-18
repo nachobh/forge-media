@@ -4,7 +4,7 @@
 set -uo pipefail
 export LC_ALL=C
 
-VERSION="0.6.0"
+VERSION="0.6.1"
 SCRIPT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 LANGUI=es
 LANGUI_CLI=
@@ -141,7 +141,7 @@ despachar_extra(){
 
 menu(){
   local _titulo _t1 _t2 _t3 _t4 _t5 _t6 _t7 _t0 _tg g
-  t _titulo menu.title 'Forja SD — forjador de medios multiboot'
+  t _titulo menu.title 'Forge Media — forjador de medios multiboot'
   t _t1 menu.diag 'Diagnóstico'
   t _t2 menu.rescue 'Rescate'
   t _t3 menu.capacity 'Capacidad'

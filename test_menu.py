@@ -31,7 +31,7 @@ class MenuTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             r = run_menu("0\n", env_base(td))
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertIn("=== Forja SD", r.stdout)
+            self.assertIn("=== Forge Media", r.stdout)
 
     def test_eof_sale_limpio(self):
         with tempfile.TemporaryDirectory() as td:

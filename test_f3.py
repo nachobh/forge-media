@@ -181,6 +181,10 @@ class F3(unittest.TestCase):
 
     def test_menu_help_es_identical_to_m1_and_en_smoke(self):
         root = Path(__file__).resolve().parent
+        # Limitación conocida (revisión Codex 18-12): el baseline corre con
+        # los catálogos ACTUALES, así que este test garantiza identidad del
+        # SCRIPT, no del catálogo histórico; el mapeo de marca es el único
+        # delta explícitamente aprobado y el script M1 no colisiona con él.
         baseline = subprocess.check_output(['git', 'show', '548ba89:forja_sd.sh']).decode()
         # el renombrado forja→forge es cosmético: normalizamos el baseline con
         # el mismo mapeo mecánico para seguir exigiendo identidad byte a byte

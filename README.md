@@ -68,10 +68,14 @@ preference file at `~/.config/forge-media/idioma`. Precedence: `--lang` >
 
 ## Project status
 
-Milestone M4 (0.5.0): boot loaders, menus and ISO profiles on images and files.
-M1–M3 remain available; `recortar` still produces plans without publishing to
+Milestone M4 (0.5.0): boot loaders, menus and ISO profiles on images and
+files. 0.6.0 is the forge-media rename (SD, USB and hard disks); no functional
+changes. M1–M3 remain available; `recortar` still produces plans without publishing to
 physical media. The inherited short help preserves the existing Spanish UI;
 M4 modes provide their own `--help`. Next: the QEMU matrix and verified writes.
+Legacy identifiers survive the rename on purpose and are stability contracts,
+not oversights: the installed `forja-extlinux/` directory, the `FORJAP01` image
+signature and ISO profile IDs keep working for media forged before the rename.
 
 ## Analysis and rescue (M1)
 

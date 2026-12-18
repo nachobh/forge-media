@@ -68,10 +68,16 @@ preferencia > es. Para colaborar con traducciones: localiza la clave en
 
 ## Estado del proyecto
 
-Hito M4 (0.5.0): cargadores, menús y perfiles ISO sobre imágenes y archivos.
-Se conservan M1–M3; `recortar` sigue produciendo planes, sin publicar en metal.
+Hito M4 (0.5.0): cargadores, menús y perfiles ISO sobre imágenes y
+archivos. La 0.6.0 es el renombrado a forge-media (SD, USB y discos duros), sin
+cambios funcionales. M1–M3 siguen disponibles; `recortar` sigue produciendo
+planes, sin publicar en metal.
 La ayuda breve heredada se conserva para mantener la interfaz ES existente;
 los modos M4 tienen su propio `--help`. Siguientes hitos: matriz QEMU y grabado.
+Identificadores heredados que sobreviven al renombrado a propósito (son
+contratos de estabilidad, no descuidos): el directorio instalado
+`forja-extlinux/`, la firma de imagen `FORJAP01` y los IDs de perfil ISO siguen
+valiendo para medios forjados antes del renombrado.
 
 ## Análisis y rescate (M1)
 
