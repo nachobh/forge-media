@@ -182,20 +182,27 @@ class F3(unittest.TestCase):
     def test_menu_help_es_identical_to_m1_and_en_smoke(self):
         root = Path(__file__).resolve().parent
         baseline = subprocess.check_output(['git', 'show', '548ba89:forja_sd.sh']).decode()
+        # el renombrado forja→forge es cosmético: normalizamos el baseline con
+        # el mismo mapeo mecánico para seguir exigiendo identidad byte a byte
+        for viejo, nuevo in (('forja_sd.sh', 'forge_media.sh'),
+                             ('forja_sd', 'forge_media'),
+                             ('forja-sd', 'forge-media'),
+                             ('FORJA_', 'FORGE_')):
+            baseline = baseline.replace(viejo, nuevo)
         with tempfile.TemporaryDirectory() as td:
-            old = Path(td) / 'forja_sd.sh'
+            old = Path(td) / 'forge_media.sh'
             old.write_text(baseline)
             (Path(td) / 'i18n.py').symlink_to(root / 'i18n.py')
             (Path(td) / 'i18n').symlink_to(root / 'i18n', target_is_directory=True)
             env = dict(os.environ, XDG_CONFIG_HOME=td)
-            env.pop('FORJA_LANG', None)
-            env.pop('FORJA_I18N_DIR', None)
+            env.pop('FORGE_LANG', None)
+            env.pop('FORGE_I18N_DIR', None)
             for flags in ([], ['--help']):
                 def run(path):
                     return subprocess.run(['bash', str(path)] + flags, input='0\n', stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=env, timeout=60)
-                a, b = run(old), run(root / 'forja_sd.sh')
+                a, b = run(old), run(root / 'forge_media.sh')
                 self.assertEqual((a.returncode, a.stdout, a.stderr), (b.returncode, b.stdout, b.stderr))
-            r = subprocess.run(['bash', str(root / 'forja_sd.sh'), '--lang', 'en', '--dry-run'], input='3\n1\n0\n0\n0\n', stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=env, timeout=60)
+            r = subprocess.run(['bash', str(root / 'forge_media.sh'), '--lang', 'en', '--dry-run'], input='3\n1\n0\n0\n0\n', stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=env, timeout=60)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn('measure capacity (F3)', r.stdout)
             self.assertIn('destructive block test', r.stderr)

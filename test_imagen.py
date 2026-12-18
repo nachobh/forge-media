@@ -24,7 +24,7 @@ class ImageCase(unittest.TestCase):
         self.env = mock.patch.dict(os.environ, {'HOME': self.work.name,
                                                'XDG_CONFIG_HOME': os.path.join(self.work.name, 'config'),
                                                'XDG_STATE_HOME': os.path.join(self.work.name, 'state'),
-                                               'FORJA_LANG': 'es'})
+                                               'FORGE_LANG': 'es'})
         self.env.start()
         self.addCleanup(self.env.stop)
         # Never inventory the host's loops in a unit test.

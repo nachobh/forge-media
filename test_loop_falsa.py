@@ -104,7 +104,7 @@ def worker(kind):
                     r = subprocess.run([sys.executable, str(Path(__file__).resolve()), '--volume', str(mountpoint)],
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                        universal_newlines=True, timeout=180, preexec_fn=drop,
-                                       env=dict(os.environ, FORJA_LANG='en'))
+                                       env=dict(os.environ, FORGE_LANG='en'))
                     assert r.returncode == 0, r.stdout + r.stderr
                     print(r.stdout)
                 finally:
@@ -170,7 +170,7 @@ def volume_worker(path):
     import extras_capacidad as cap
     import extras_comun as common
     from test_f3 import TTY
-    directory = os.environ.get('FORJA_F3_TEST_DIR') or PATH
+    directory = os.environ.get('FORGE_F3_TEST_DIR') or PATH
     fs = os.statvfs(path)
     size = fs.f_blocks * fs.f_frsize
     output = io.StringIO()
@@ -187,11 +187,11 @@ def volume_worker(path):
 
 def f3_binary():
     # Test-only selection permits an extracted package without installing it.
-    directory = os.environ.get('FORJA_F3_TEST_DIR')
+    directory = os.environ.get('FORGE_F3_TEST_DIR')
     return shutil.which('f3probe', path=directory or PATH)
 
 
-@unittest.skipUnless(os.environ.get('FORJA_LOOP') == '1', 'requires FORJA_LOOP=1')
+@unittest.skipUnless(os.environ.get('FORGE_LOOP') == '1', 'requires FORGE_LOOP=1')
 class LoopFalsa(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -212,7 +212,7 @@ class LoopFalsa(unittest.TestCase):
     def test_f3probe_real_y_prefijo(self):
         self.check_worker('f3probe')
 
-    @unittest.skipUnless(all(shutil.which(n, path=os.environ.get('FORJA_F3_TEST_DIR') or PATH) for n in ('f3write', 'f3read')) and all(shutil.which(n, path=PATH) for n in ('mkfs.ext4', 'mount', 'umount')), 'requires real F3 and e2fsprogs/util-linux')
+    @unittest.skipUnless(all(shutil.which(n, path=os.environ.get('FORGE_F3_TEST_DIR') or PATH) for n in ('f3write', 'f3read')) and all(shutil.which(n, path=PATH) for n in ('mkfs.ext4', 'mount', 'umount')), 'requires real F3 and e2fsprogs/util-linux')
     def test_f3_volume_real_unprivileged_en(self):
         self.check_worker('volume')
 

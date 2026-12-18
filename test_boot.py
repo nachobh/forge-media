@@ -173,7 +173,7 @@ class BootTests(unittest.TestCase):
                 self.assertEqual(self.image.read_bytes()[440:], before[440:])
 
     def test_cli_and_guided_menu_english_dry_runs(self):
-        env = env_base(str(self.root), FORJA_LANG='en')
+        env = env_base(str(self.root), FORGE_LANG='en')
         menu = self.root / 'syslinux.cfg'
         menu.write_text('LABEL a\nKERNEL /vmlinuz\n')
         calls = (('5\n1\n%s\n1\ngrub-bios\n' % self.image, 'instalar'),
@@ -183,7 +183,7 @@ class BootTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 result = run_menu(keys + '0\n0\n', env, args=('--dry-run',))
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn('CLI: ./forja_sd.sh --tipo ' + mode, result.stdout)
+                self.assertIn('CLI: ./forge_media.sh --tipo ' + mode, result.stdout)
                 self.assertIn('Exit', result.stdout)
         parsed = run(['--tipo', 'menus', '--archivo', str(menu), '--listar', '--json'], env)
         self.assertIn('"kernel": "/vmlinuz"', parsed.stdout)

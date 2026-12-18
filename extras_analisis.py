@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # checksum (M1 engines live in extras_inspeccion).
-"""forja-sd · inventario de herramientas y despacho del análisis RO."""
+"""forge-media · inventario de herramientas y despacho del análisis RO."""
 import argparse
 import json
 import os

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Tests de la CLI de forja-sd."""
+"""Tests de la CLI de forge-media."""
 import json
 import os
 import re
@@ -11,15 +11,15 @@ import unittest
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-FORJA = str(AQUI / "forja_sd.sh")
+FORJA = str(AQUI / "forge_media.sh")
 
 
 def env_base(td, **extra):
     env = dict(os.environ,
                XDG_CONFIG_HOME=str(Path(td) / "config"),
                XDG_STATE_HOME=str(Path(td) / "state"))
-    env.pop("FORJA_LANG", None)
-    env.pop("FORJA_I18N_DIR", None)
+    env.pop("FORGE_LANG", None)
+    env.pop("FORGE_I18N_DIR", None)
     env.update(extra)
     return env
 
@@ -36,7 +36,7 @@ class CliTests(unittest.TestCase):
             r = run(["--version"], env_base(td))
             self.assertEqual(r.returncode, 0)
             self.assertRegex(r.stdout.strip(),
-                             r"^forja-sd \d+\.\d+\.\d+$")
+                             r"^forge-media \d+\.\d+\.\d+$")
 
     def test_help(self):
         with tempfile.TemporaryDirectory() as td:

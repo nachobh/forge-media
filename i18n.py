@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""i18n del forja-sd: catálogos JSON por idioma + t() para Python.
+"""i18n del forge-media: catálogos JSON por idioma + t() para Python.
 
 Catálogos: i18n/es.json e i18n/en.json — objetos planos UTF-8
 {clave: texto}, claves semánticas `dominio.contexto.funcion` (minúsculas,
@@ -8,7 +8,7 @@ dígitos y guion bajo, separadas por puntos). Los campos reordenables van
 entre llaves: «comprobar {value}» / «check {value}»; `{{` y `}}` son llaves
 literales. Ambos idiomas deben tener las MISMAS claves y los MISMOS campos.
 
-Idioma: FORJA_LANG=es|en (lo exporta el bash; por defecto es). El español
+Idioma: FORGE_LANG=es|en (lo exporta el bash; por defecto es). El español
 es el respaldo duro: sin Python, sin catálogos o con catálogo roto, la interfaz
 sigue en español (el bash lleva su propio literal de respaldo en cada t()).
 
@@ -36,8 +36,8 @@ _NOMBRE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
 def _dir_catalogos():
-    """Directorio de catálogos (auditable en tests vía FORJA_I18N_DIR)."""
-    return os.environ.get("FORJA_I18N_DIR") or os.path.join(
+    """Directorio de catálogos (auditable en tests vía FORGE_I18N_DIR)."""
+    return os.environ.get("FORGE_I18N_DIR") or os.path.join(
         os.path.dirname(os.path.abspath(__file__)), "i18n")
 
 
@@ -127,7 +127,7 @@ _AVISO = set()
 
 
 def idioma_actual():
-    idiom = os.environ.get("FORJA_LANG", DEFECTO)
+    idiom = os.environ.get("FORGE_LANG", DEFECTO)
     return idiom if idiom in IDIOMAS else DEFECTO
 
 

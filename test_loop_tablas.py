@@ -4,7 +4,7 @@ import unittest
 from fixtures_loop_m3 import LoopM3
 
 
-@unittest.skipUnless(os.environ.get('FORJA_LOOP') == '1', 'requires FORJA_LOOP=1')
+@unittest.skipUnless(os.environ.get('FORGE_LOOP') == '1', 'requires FORGE_LOOP=1')
 class LoopTablas(LoopM3):
     def test_dos_64m(self):
         self.check_worker('dos')

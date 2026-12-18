@@ -32,7 +32,7 @@ class MenuTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         env = mock.patch.dict(os.environ, {'HOME': tmp.name, 'XDG_CONFIG_HOME': tmp.name,
-                                          'XDG_STATE_HOME': tmp.name, 'FORJA_LANG': 'es'})
+                                          'XDG_STATE_HOME': tmp.name, 'FORGE_LANG': 'es'})
         env.start()
         self.addCleanup(env.stop)
 

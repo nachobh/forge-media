@@ -15,7 +15,7 @@ from test_imagen import ImageCase, TTY
 
 class M3Shell(Banco):
     def shell(self, args, data=''):
-        return subprocess.run(['bash', str(Path(__file__).parent / 'forja_sd.sh')] + args,
+        return subprocess.run(['bash', str(Path(__file__).parent / 'forge_media.sh')] + args,
                               input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               universal_newlines=True, timeout=30)
 
@@ -43,7 +43,7 @@ class M3Shell(Banco):
     def test_formatear_menu_plan(self):
         result = self.shell(['--dry-run'], '4\n2\n1\n%s\n1\next4\n0\n0\n' % self.image)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('CLI: ./forja_sd.sh --tipo formatear', result.stdout)
+        self.assertIn('CLI: ./forge_media.sh --tipo formatear', result.stdout)
         self.assertIn('Plan:', result.stdout)
 
 

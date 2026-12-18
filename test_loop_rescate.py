@@ -109,7 +109,7 @@ def worker(kind):
                     raise AssertionError('owned loop still associated')
 
 
-@unittest.skipUnless(os.environ.get('FORJA_LOOP') == '1', 'requires FORJA_LOOP=1')
+@unittest.skipUnless(os.environ.get('FORGE_LOOP') == '1', 'requires FORGE_LOOP=1')
 class LoopRescate(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

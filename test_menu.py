@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Tests del menú guiado de forja-sd (navegación por stdin pipeado)."""
+"""Tests del menú guiado de forge-media (navegación por stdin pipeado)."""
 import os
 import subprocess
 import tempfile
@@ -8,14 +8,14 @@ import unittest
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-FORJA = str(AQUI / "forja_sd.sh")
+FORJA = str(AQUI / "forge_media.sh")
 
 
 def env_base(td, **extra):
     env = dict(os.environ,
                XDG_CONFIG_HOME=str(Path(td) / "config"),
                XDG_STATE_HOME=str(Path(td) / "state"))
-    env.pop("FORJA_LANG", None)
+    env.pop("FORGE_LANG", None)
     env.update(extra)
     return env
 
@@ -76,7 +76,7 @@ class MenuTests(unittest.TestCase):
                 keys += '0\n0\n'
                 r = run_menu(keys, env_base(td), args=('--dry-run',))
                 self.assertEqual(r.returncode, 0, r.stderr)
-                self.assertIn('CLI: ./forja_sd.sh --tipo ' + mode, r.stdout)
+                self.assertIn('CLI: ./forge_media.sh --tipo ' + mode, r.stdout)
                 self.assertIn('Plan: ', r.stdout)
             self.assertEqual(image.stat().st_mtime_ns, before)
             self.assertFalse((Path(td) / 'output').exists())

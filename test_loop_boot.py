@@ -16,7 +16,7 @@ from fixtures_loop_m3 import MIB, TTY, own_loop, run
 
 def executable(name):
     if name in ('syslinux', 'extlinux', 'mcopy', 'mattrib'):
-        fixture = os.environ.get('FORJA_BOOT_TEST_DIR')
+        fixture = os.environ.get('FORGE_BOOT_TEST_DIR')
         if fixture:
             path = Path(fixture) / 'usr/bin' / name
             if path.is_file() and os.access(str(path), os.X_OK):
@@ -65,8 +65,8 @@ def worker(loader):
         if dual:
             args += ['--esp', '2']
         tool_path = boot.common.PATH
-        if os.environ.get('FORJA_BOOT_TEST_DIR'):
-            tool_path = os.path.join(os.environ['FORJA_BOOT_TEST_DIR'], 'usr/bin') + ':' + tool_path
+        if os.environ.get('FORGE_BOOT_TEST_DIR'):
+            tool_path = os.path.join(os.environ['FORGE_BOOT_TEST_DIR'], 'usr/bin') + ':' + tool_path
         with mock.patch.object(boot.common, 'PATH', tool_path), mock.patch.object(boot.common, 'disponible', executable), \
                 mock.patch.object(sys, 'stdin', consent), mock.patch.object(sys, 'stderr', err), contextlib.redirect_stdout(out):
             rc = boot.main(args)
@@ -91,7 +91,7 @@ def worker(loader):
         boot.images.unattached(str(image), boot.images.signature(original))
 
 
-@unittest.skipUnless(os.environ.get('FORJA_LOOP') == '1', 'requires FORJA_LOOP=1')
+@unittest.skipUnless(os.environ.get('FORGE_LOOP') == '1', 'requires FORGE_LOOP=1')
 class LoopBoot(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# forja-sd — forjador de tarjetas SD/USB multiboot (diagnóstico, rescate,
-# capacidad real, particiones, arranque, prueba QEMU y grabado).
+# forge-media — forjador de medios multiboot (SD, USB y discos duros): diagnóstico, rescate,
+# capacidad real, particiones, arranque, prueba QEMU y grabado.
 set -uo pipefail
 export LC_ALL=C
 
-VERSION="0.5.0"
+VERSION="0.6.0"
 SCRIPT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 LANGUI=es
 LANGUI_CLI=
@@ -14,10 +14,10 @@ JSON=0
 # ------------------------------------------------------------------ i18n
 # Catálogos i18n/{es,en}.json leídos por i18n.py (una sola pasada por
 # proceso). El español es el respaldo duro: cada t() lleva su literal ES.
-# Precedencia: --lang > FORJA_LANG > preferencia > es.
+# Precedencia: --lang > FORGE_LANG > preferencia > es.
 declare -A I18N_TXT=()
 I18N_CARGADO=0
-IDIOMA_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/forja-sd/idioma"
+IDIOMA_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/forge-media/idioma"
 
 info(){ printf '[i] %s\n' "$*"; }
 ok(){ printf '[+] %s\n' "$*"; }
@@ -82,7 +82,7 @@ tr_(){ local _x; t _x "$@"; printf '%s' "$_x"; }
 
 resolver_lang(){
   local v=$LANGUI_CLI
-  [ -n "$v" ] || v=${FORJA_LANG:-}
+  [ -n "$v" ] || v=${FORGE_LANG:-}
   [ -n "$v" ] || { [ -f "$IDIOMA_FILE" ] && [ ! -L "$IDIOMA_FILE" ] && \
     v=$(head -n1 -- "$IDIOMA_FILE" 2>/dev/null); } || v=
   case "$v" in
@@ -90,12 +90,12 @@ resolver_lang(){
     '') LANGUI=es;;
     *) err "$(tr_ cli.lang.bad 'idioma desconocido: {lang} (válido: es|en)' lang "$v")"; exit 2;;
   esac
-  export FORJA_LANG=$LANGUI
+  export FORGE_LANG=$LANGUI
 }
 
 uso(){
   local _t
-  t _t cli.usage.title 'Uso: forja_sd.sh [--lang es|en] [--ui texto|whiptail|dialog|zenity|kdialog] [--json] [--dry-run] [--tipo MODO ...]'
+  t _t cli.usage.title 'Uso: forge_media.sh [--lang es|en] [--ui texto|whiptail|dialog|zenity|kdialog] [--json] [--dry-run] [--tipo MODO ...]'
   printf '%s\n\n' "$_t"
   t _t cli.usage.modes 'Modos (--tipo):'
   printf '%s\n' "$_t"
@@ -105,7 +105,7 @@ uso(){
   printf '%s\n' "$_t"
   t _t cli.usage.rc 'Códigos: 0 objetivo verificado · 1 negativo demostrado · 2 uso/bloqueo · 3 inconcluyente'
   printf '%s\n' "$_t"
-  t _t cli.usage.lang 'Idioma: --lang > FORJA_LANG > preferencia (~/.config/forja-sd/idioma) > es'
+  t _t cli.usage.lang 'Idioma: --lang > FORGE_LANG > preferencia (~/.config/forge-media/idioma) > es'
   printf '%s\n' "$_t"
 }
 
@@ -387,7 +387,7 @@ ejecutar_hoja(){
   local modulo=$1 modo=$2 ejecutar=
   shift
   local -a args=("$@")
-  printf 'CLI: ./forja_sd.sh --tipo %q ' "$modo"
+  printf 'CLI: ./forge_media.sh --tipo %q ' "$modo"
   printf '%q ' "${args[@]:1}"
   printf '\n'
   if [ "$DRYRUN" -eq 1 ]; then args+=(--dry-run)
@@ -419,7 +419,7 @@ main(){
       --ui) if [ $((i+1)) -lt ${#in[@]} ]; then UI=${in[$((i+1))]}; i=$((i+1)); else err "--ui sin valor"; exit 2; fi;;
       --json) JSON=1;;
       --dry-run) DRYRUN=1;;
-      --version) printf 'forja-sd %s\n' "$VERSION"; exit 0;;
+      --version) printf 'forge-media %s\n' "$VERSION"; exit 0;;
       --help|-h)
         case "$modo" in
           instalar|menus|iso) args+=(--help);;

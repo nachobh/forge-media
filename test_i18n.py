@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Tests del i18n de forja-sd: paridad, respaldo duro y selector por flags."""
+"""Tests del i18n de forge-media: paridad, respaldo duro y selector por flags."""
 import ast
 import json
 import os
@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-FORJA = str(AQUI / "forja_sd.sh")
+FORJA = str(AQUI / "forge_media.sh")
 sys.path.insert(0, str(AQUI))
 import i18n  # noqa: E402
 
@@ -21,8 +21,8 @@ def env_base(td, **extra):
     env = dict(os.environ,
                XDG_CONFIG_HOME=str(Path(td) / "config"),
                XDG_STATE_HOME=str(Path(td) / "state"))
-    env.pop("FORJA_LANG", None)
-    env.pop("FORJA_I18N_DIR", None)
+    env.pop("FORGE_LANG", None)
+    env.pop("FORGE_I18N_DIR", None)
     env.update(extra)
     return env
 
@@ -48,7 +48,7 @@ class Catalogos(unittest.TestCase):
 
     def test_literales_bash_coinciden(self):
         es = json.loads((AQUI / "i18n" / "es.json").read_text(encoding="utf-8"))
-        texto = (AQUI / "forja_sd.sh").read_text(encoding="utf-8")
+        texto = (AQUI / "forge_media.sh").read_text(encoding="utf-8")
         texto = '\n'.join(line for line in texto.splitlines() if not line.lstrip().startswith('#'))
         for m in re.finditer(r"\b(?:t\s+\w+|tr_)\s+([a-z][a-z0-9_.]*)\s+'([^']*)'", texto):
             self.assertIn(m.group(1), es)
@@ -73,13 +73,13 @@ class Respaldo(unittest.TestCase):
 
     def tearDown(self):
         i18n._CACHE.clear()
-        os.environ.pop("FORJA_LANG", None)
-        os.environ.pop("FORJA_I18N_DIR", None)
+        os.environ.pop("FORGE_LANG", None)
+        os.environ.pop("FORGE_I18N_DIR", None)
 
     def test_sin_catalogo_literal(self):
         with tempfile.TemporaryDirectory() as td:
-            os.environ["FORJA_I18N_DIR"] = td
-            os.environ["FORJA_LANG"] = "en"
+            os.environ["FORGE_I18N_DIR"] = td
+            os.environ["FORGE_LANG"] = "en"
             self.assertEqual(i18n.t("menu.title", "Forja SD"), "Forja SD")
 
     def test_bash_catalogo_roto_sigue_es(self):
@@ -87,7 +87,7 @@ class Respaldo(unittest.TestCase):
             d = Path(td) / "i18n"
             d.mkdir()
             (d / "es.json").write_text("{ roto", encoding="utf-8")
-            env = env_base(td, FORJA_I18N_DIR=str(d))
+            env = env_base(td, FORGE_I18N_DIR=str(d))
             r = subprocess.run(["bash", FORJA], input="0\n",
                                capture_output=True, text=True, env=env,
                                timeout=60, check=False)
@@ -114,7 +114,7 @@ class Idioma(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             r = subprocess.run(["bash", FORJA], input="0\n",
                                capture_output=True, text=True,
-                               env=env_base(td, FORJA_LANG="en"),
+                               env=env_base(td, FORGE_LANG="en"),
                                timeout=60, check=False)
             self.assertIn("Diagnostics", r.stdout)
 
@@ -122,7 +122,7 @@ class Idioma(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             r = subprocess.run(["bash", FORJA, "--lang", "es"], input="0\n",
                                capture_output=True, text=True,
-                               env=env_base(td, FORJA_LANG="en"),
+                               env=env_base(td, FORGE_LANG="en"),
                                timeout=60, check=False)
             self.assertIn("Salir", r.stdout)
 

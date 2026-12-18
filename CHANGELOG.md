@@ -6,6 +6,19 @@ el proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [0.6.0] - 2026-12-18
+### Cambiado
+- El proyecto pasa a llamarse **forge-media** (repo
+  github.com/nachobh/forge-media, carpeta `~/forge-media`): trabaja igual con
+  tarjetas SD que con pendrives y discos duros, y «sd» se había quedado corto.
+  El script pasa de `forja_sd.sh` a `forge_media.sh` y las variables de
+  entorno `FORJA_*` a `FORGE_*` (mapeo mecánico; comportamiento ES idéntico,
+  verificado byte a byte contra el baseline M1). Preferencia de idioma ahora
+  en `~/.config/forge-media/idioma`.
+- `README.md` pasa a ser la versión inglesa (la que muestra GitHub por
+  defecto) y el español vive en `README_es.md`, con el conmutador
+  `[Español](README_es.md) · [English](README.md)` en ambos.
+
 ## [0.5.0] - 2026-12-18
 
 ### Añadido

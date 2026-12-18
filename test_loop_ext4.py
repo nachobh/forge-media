@@ -4,7 +4,7 @@ import unittest
 from fixtures_loop_m3 import LoopM3
 
 
-@unittest.skipUnless(os.environ.get('FORJA_LOOP') == '1', 'requires FORJA_LOOP=1')
+@unittest.skipUnless(os.environ.get('FORGE_LOOP') == '1', 'requires FORGE_LOOP=1')
 class LoopExt4(LoopM3):
     def test_reducir_ampliar_uuid_arranque(self):
         self.check_worker('resize')

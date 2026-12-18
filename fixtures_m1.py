@@ -120,7 +120,7 @@ class Banco(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.image = self.root / 'source.img'
         sparse(self.image)
-        self.env = mock.patch.dict(os.environ, {'HOME': str(self.root), 'XDG_CONFIG_HOME': str(self.root / 'config'), 'FORJA_LANG': 'es'})
+        self.env = mock.patch.dict(os.environ, {'HOME': str(self.root), 'XDG_CONFIG_HOME': str(self.root / 'config'), 'FORGE_LANG': 'es'})
         self.env.start()
         self.addCleanup(self.env.stop)
 

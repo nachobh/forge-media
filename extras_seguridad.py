@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""forja-sd · barrera de seguridad (válido incluso como root): destino
+"""forge-media · barrera de seguridad (válido incluso como root): destino
 explícito, identidad, ocupación y confirmación por frase."""
 import os
 import stat
