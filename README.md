@@ -68,11 +68,10 @@ preferencia > es. Para colaborar con traducciones: localiza la clave en
 
 ## Estado del proyecto
 
-Hito M3 (0.4.0): tablas, formatos, imágenes de partición y VBR FAT.
-Se conservan M1/M2; `recortar` sigue produciendo planes, sin publicar en metal.
+Hito M4 (0.5.0): cargadores, menús y perfiles ISO sobre imágenes y archivos.
+Se conservan M1–M3; `recortar` sigue produciendo planes, sin publicar en metal.
 La ayuda breve heredada se conserva para mantener la interfaz ES existente;
-los argumentos nuevos se documentan abajo. Siguientes hitos: cargadores,
-QEMU y grabado.
+los modos M4 tienen su propio `--help`. Siguientes hitos: matriz QEMU y grabado.
 
 ## Análisis y rescate (M1)
 
@@ -223,6 +222,57 @@ si es idéntico. Los perfiles win311/win95 cambian OEM a MSDOS5.0/MSWIN4.0, NO
 instalan código DOS ni prueban arranque. No inventa salto ni firma ausentes, no
 hereda `sudo -S` ni reparación fsck automática de scripts históricos.
 
+## Arranque, menús e ISO (M4)
+
+```bash
+./forja_sd.sh --tipo instalar --imagen propio.raw --particion 1 --cargador grub-bios --dry-run
+./forja_sd.sh --tipo instalar --imagen dual.raw --particion 3 --esp 2 --cargador grub-dual --dry-run
+./forja_sd.sh --tipo menus --archivo grub.cfg --listar --imagen propio.raw --json
+./forja_sd.sh --tipo menus --archivo grub.cfg --id rescate --etiqueta 'Rescate' \
+  --kernel '(hd0,msdos1)/vmlinuz' --initrd /initrd.img --append 'quiet' --dry-run
+./forja_sd.sh --tipo iso --arbol arbol --salida mini.iso
+./forja_sd.sh --tipo iso --inspeccionar mini.iso
+./forja_sd.sh --tipo iso --extraer mini.iso --salida extraida
+./forja_sd.sh --tipo iso --autoentrada ./iso --json
+```
+
+Arranque ofrece `instalar` y `menus`; Probar agrupa las operaciones ISO. Las
+hojas proponen un plan por defecto. `instalar` solo acepta imágenes de confianza
+con sectores lógicos de 512 bytes, sin loops asociados. La ejecución requiere
+root, un namespace de montaje privado y la frase exacta `INSTALAR nombre bytes`
+más `VACIO` o `RESPALDO`. Escribe primero en una copia de tamaño completo, monta
+solo particiones del loop propio y verifica archivos y rangos ajenos antes de
+reinsertar por descriptor. La reinserción no es atómica ante pérdida de energía.
+No se instala sobre metal ni se modifica la NVRAM.
+
+GRUB BIOS necesita 1 MiB hasta la primera partición DOS o una partición BIOS Boot
+GPT de al menos 1 MiB. `grub-dual` añade una ESP FAT independiente y escribe
+`EFI/BOOT/BOOTX64.EFI` en modo extraíble, sin Secure Boot certificado. En FAT usa
+`--cargador syslinux` (requiere también `mtools`); en EXT, `--cargador extlinux`
+(graba el cargador en `forja-extlinux/`). Ambos conservan el MBR por defecto para
+encadenar desde otro cargador. `--mbr` solo puede ocupar un MBR DOS vacío con una
+única primaria activa, preservando firma y tabla. `--modulo` acepta únicamente
+copias idénticas a módulos BIOS del `syslinux-common` de la misma versión. Es una
+instalación nueva: no sobrescribe directorios de cargador existentes ni crea
+configuraciones de SO.
+
+`menus` admite un subconjunto estricto de GRUB y Syslinux/Extlinux. Una edición
+requiere un fichero existente, parseo, diff, frase `MENUS nombre bytes`, copia
+anterior y renombrado atómico; repetir la misma edición no vuelve a escribir.
+Para GRUB exige `grub-script-check`. `--imagen` es consultivo para las referencias
+al disco de la imagen; las rotas se avisan con la referencia literal. Las
+configuraciones complejas fuera del subconjunto se rechazan, no se reescriben.
+
+`iso --arbol` exige `boot/grub/grub.cfg`, módulos GRUB BIOS/EFI, `grub-mkrescue`
+y `xorriso`; se comprueban las dos entradas del catálogo antes de publicar.
+`--extraer` lee ISO9660/Rock Ridge o ZIP por contenido, rechaza enlaces y rutas
+inseguras y limita la extracción a 16 GiB en total y 4 GiB menos un byte por
+fichero. Las salidas siempre son nuevas. `--autoentrada` solo genera un bloque
+GRUB para el perfil sintético `forja-grub-demo-v1` (configuración exacta de
+`PROFILE_CONFIG` en `extras_iso.py`), con la ISO colocada en `/iso` al arrancar.
+Una ISO desconocida se inventaría y devuelve 3; no se confunde El Torito con el
+arranque de Linux desde un fichero. No hay perfiles certificados de distribuciones.
+
 ## Pruebas aisladas
 
 ```bash
@@ -233,6 +283,9 @@ sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_rescate
 sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_falsa
 python3 -m unittest -v test_particiones test_imagen test_ext4 test_vbr test_hibrido
 sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_tablas test_loop_ext4 test_loop_recorte
+python3 -m unittest -v test_boot test_menus test_iso test_eltorito
+# Dentro de una VM desechable con los cargadores y herramientas de FS:
+sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_boot
 ```
 
 Las pruebas normales usan sparse de 64 MiB, HOME/XDG aislados y dobles, nunca

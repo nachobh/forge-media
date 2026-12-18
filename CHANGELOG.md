@@ -6,6 +6,30 @@ el proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [0.5.0] - 2026-12-18
+
+### Añadido
+- M4: `instalar` (GRUB BIOS/GPT dual, Syslinux FAT, Extlinux EXT), `menus`
+  y `iso`, con acceso desde Arranque y Probar, planes por defecto y guías ES/EN.
+- Cargadores sobre copia privada de una imagen regular autorizada, loop
+  comprobado por inode, verificación de archivos y rangos exteriores, y ESP
+  extraíble sin tocar NVRAM. MBR opcional de Syslinux/Extlinux solo sobre DOS
+  vacío con primaria activa; módulos BIOS contrastados con paquete de igual versión.
+- Listado y edición idempotente por ID del subconjunto GRUB y Syslinux/Extlinux,
+  avisos de referencias rotas, diff y copia anterior, publicación por rename
+  atómico y control de cambios concurrentes.
+- ISO/ZIP: extracción acotada sin enlaces o traversal; árbol a ISO BIOS+UEFI,
+  tabla El Torito y autoentrada `loopback`/`configfile` para el perfil sintético
+  conocido. Las ISO desconocidas solo se registran en el inventario.
+- Banco de cargadores opt-in con loops propios y prueba El Torito real con
+  `grub-mkrescue`, `xorriso` y renderizado de etiquetas internas en QEMU BIOS.
+
+### Límites
+- Instalación nueva sobre imágenes de confianza de 512 bytes por sector;
+  sin grabación física, perfiles certificados de distribuciones ni Secure Boot.
+- Menús complejos fuera del subconjunto se rechazan; el banco de ISO no
+  certifica arranque de Linux. Menú raíz y ayuda breve ES sin cambios.
+
 ## [0.4.0] - 2026-12-18
 
 ### Añadido

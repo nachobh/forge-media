@@ -68,11 +68,10 @@ preference file at `~/.config/forja-sd/idioma`. Precedence: `--lang` >
 
 ## Project status
 
-Milestone M3 (0.4.0): partition tables, formatting, partition images and FAT VBRs.
-M1/M2 remain available; `recortar` still produces plans without publishing to
-physical media. The inherited short help is preserved to keep the existing
-Spanish interface; new arguments are documented below.
-Next milestones: bootloaders, QEMU and verified writes.
+Milestone M4 (0.5.0): boot loaders, menus and ISO profiles on images and files.
+M1–M3 remain available; `recortar` still produces plans without publishing to
+physical media. The inherited short help preserves the existing Spanish UI;
+M4 modes provide their own `--help`. Next: the QEMU matrix and verified writes.
 
 ## Analysis and rescue (M1)
 
@@ -226,6 +225,57 @@ to MSDOS5.0/MSWIN4.0; they do NOT install DOS boot code or prove bootability.
 Missing jumps/signatures are never invented; historical shared `sudo -S` input
 and automatic fsck repairs are not inherited.
 
+## Boot, menus and ISOs (M4)
+
+```bash
+./forja_sd.sh --tipo instalar --imagen own.raw --particion 1 --cargador grub-bios --dry-run
+./forja_sd.sh --tipo instalar --imagen dual.raw --particion 3 --esp 2 --cargador grub-dual --dry-run
+./forja_sd.sh --tipo menus --archivo grub.cfg --listar --imagen own.raw --json
+./forja_sd.sh --tipo menus --archivo grub.cfg --id rescue --etiqueta 'Rescue' \
+  --kernel '(hd0,msdos1)/vmlinuz' --initrd /initrd.img --append 'quiet' --dry-run
+./forja_sd.sh --tipo iso --arbol tree --salida mini.iso
+./forja_sd.sh --tipo iso --inspeccionar mini.iso
+./forja_sd.sh --tipo iso --extraer mini.iso --salida extracted
+./forja_sd.sh --tipo iso --autoentrada ./iso --json
+```
+
+Boot offers `instalar` and `menus`; Test groups the ISO operations. The guided
+options default to planning. `instalar` only accepts trusted images with
+512-byte logical sectors and no associated loops. Execution requires root, a
+private mount namespace, the exact phrase `INSTALAR name bytes`, and `VACIO` or
+`RESPALDO`. It writes a full-size copy first, mounts only partitions of its own
+loop, and verifies artifacts and untouched ranges before writing back through
+the checked descriptor. Write-back is not atomic across power loss. Physical
+media and NVRAM are not written.
+
+BIOS GRUB needs a 1 MiB gap before the first DOS partition or a GPT BIOS Boot
+partition of at least 1 MiB. `grub-dual` adds a separate FAT ESP and installs
+`EFI/BOOT/BOOTX64.EFI` in removable mode; Secure Boot is not certified. Use
+`--cargador syslinux` on FAT (also requires `mtools`) or `--cargador extlinux`
+on ext (loader files go in `forja-extlinux/`). Both leave the MBR alone by
+default for chainloading. `--mbr` only takes ownership of an empty DOS MBR with
+one active primary partition and preserves the disk signature and table.
+`--modulo` accepts only byte-identical copies of BIOS modules from the matching
+`syslinux-common` version. This is a fresh installation; it neither overwrites
+existing loader directories nor creates OS configurations.
+
+`menus` supports a strict subset of GRUB and Syslinux/Extlinux. Editing requires
+an existing file, parsing, a diff, the phrase `MENUS name bytes`, a previous
+copy and an atomic rename; repeating the same edit does not write again. GRUB
+edits require `grub-script-check`. `--imagen` is advisory for references to the
+image's disk; warnings include the literal broken reference. Complex syntax
+outside the supported subset is refused rather than rewritten.
+
+`iso --arbol` requires `boot/grub/grub.cfg`, BIOS/EFI GRUB modules,
+`grub-mkrescue` and `xorriso`. Both catalog entries are checked before
+publication. `--extraer` reads ISO9660/Rock Ridge or ZIP by content, rejects
+links and unsafe paths, and limits extraction to 16 GiB overall and 4 GiB minus
+one byte per file. Outputs must be new paths. `--autoentrada` generates a GRUB
+block only for the synthetic `forja-grub-demo-v1` profile (the exact
+`PROFILE_CONFIG` from `extras_iso.py`), with the ISO stored under `/iso` at boot.
+An unknown ISO is inventoried and returns 3. El Torito is not proof of Linux
+booting from a file. No distribution profiles are certified.
+
 ## Isolated tests
 
 ```bash
@@ -236,6 +286,9 @@ sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_rescate
 sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_falsa
 python3 -m unittest -v test_particiones test_imagen test_ext4 test_vbr test_hibrido
 sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_tablas test_loop_ext4 test_loop_recorte
+python3 -m unittest -v test_boot test_menus test_iso test_eltorito
+# In a disposable VM with the boot loaders and filesystem tools:
+sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_boot
 ```
 
 Normal tests use 64 MiB sparse files, isolated HOME/XDG and command doubles,

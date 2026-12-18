@@ -107,13 +107,14 @@ def opened(path, before, write=False):
         os.close(fd)
 
 
-def consent(action, path, size, destructive=False):
+def consent(action, path, size, destructive=False, exact=False):
     if not sys.stdin.isatty() or not sys.stderr.isatty():
         common.fallo('tty_required')
     phrase = '%s %s %d' % (action, os.path.basename(path), size)
     print(t('m3.consent', 'Autoriza {path} ({size} bytes): escribe {phrase}',
             path=path, size=size, phrase=phrase), file=sys.stderr)
-    if not confirmar_frase(action, os.path.basename(path), size, sys.stdin.readline().rstrip('\n')):
+    answer = sys.stdin.readline().rstrip('\n')
+    if (exact and answer != phrase) or not confirmar_frase(action, os.path.basename(path), size, answer):
         common.fallo('confirmation')
     if destructive:
         print(t('m3.loss', 'PELIGRO: se perderán datos. Escribe VACIO o RESPALDO externo verificado.'), file=sys.stderr)

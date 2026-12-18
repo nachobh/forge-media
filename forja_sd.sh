@@ -4,7 +4,7 @@
 set -uo pipefail
 export LC_ALL=C
 
-VERSION="0.4.0"
+VERSION="0.5.0"
 SCRIPT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 LANGUI=es
 LANGUI_CLI=
@@ -111,8 +111,8 @@ uso(){
 
 es_modo(){
   case "$1" in
-    herramientas|analizar|superficie|checksum|clonar|fat32|medir|recortar|disenar|formatear|imagen|importar|vbr) return 0;;
-    ext4|instalar|iso|editar|qemu|matriz|grabar)
+    herramientas|analizar|superficie|checksum|clonar|fat32|medir|recortar|disenar|formatear|imagen|importar|vbr|instalar|menus|iso) return 0;;
+    ext4|editar|qemu|matriz|grabar)
       return 1;;
     *) return 2;;
   esac
@@ -127,6 +127,9 @@ despachar_extra(){
       clonar|fat32) modulo=extras_rescate.py;;
       medir|recortar) modulo=extras_capacidad.py;;
       disenar|formatear|imagen|importar|vbr) modulo=extras_particiones.py;;
+      instalar) modulo=extras_boot.py;;
+      menus) modulo=extras_menus.py;;
+      iso) modulo=extras_iso.py;;
     esac
     exec python3 "$SCRIPT_DIR/$modulo" "$modo" "$@"
   else
@@ -158,7 +161,9 @@ menu(){
       2) menu_rescate;;
       3) menu_capacidad;;
       4) menu_particiones;;
-      5|6|7)
+      5) menu_m4 boot;;
+      6) menu_m4 test;;
+      7)
         t _t1 menu.pending 'apartado disponible en un hito siguiente'
         aviso "$_t1";;
       *) t _t2 menu.group.bad 'grupo desconocido: {group}' group "$g"
@@ -252,8 +257,85 @@ menu_particiones(){
   done
 }
 
+menu_m4(){
+  local grupo=$1 o= msg=
+  while true; do
+    if [ "$grupo" = boot ]; then
+      printf '=== %s ===\n  1) %s\n  2) %s\n  3) %s\n' \
+        "$(tr_ menu.boot 'Arranque')" \
+        "$(tr_ boot.menu.install 'instalar cargador en imagen')" \
+        "$(tr_ menus.menu.list 'listar entradas de menú')" \
+        "$(tr_ menus.menu.edit 'editar una entrada de menú')"
+    else
+      printf '=== %s ===\n  1) %s\n  2) %s\n  3) %s\n  4) %s\n' \
+        "$(tr_ menu.test 'Probar (QEMU)')" \
+        "$(tr_ iso.menu.inspect 'inspeccionar catálogo El Torito')" \
+        "$(tr_ iso.menu.extract 'extraer ISO o ZIP')" \
+        "$(tr_ iso.menu.build 'crear ISO desde árbol')" \
+        "$(tr_ iso.menu.profile 'detectar perfil y proponer entrada GRUB')"
+    fi
+    printf '  0) %s\n' "$(tr_ menu.back 'Volver')"
+    o=$(preguntar "$(tr_ menu.option 'Opción')" 0) || return 0
+    case "$grupo:$o" in
+      *:0) return 0;;
+      boot:1) hoja_m4 instalar;;
+      boot:2) hoja_m4 menus --listar;;
+      boot:3) hoja_m4 menus --id;;
+      test:1) hoja_m4 iso --inspeccionar;;
+      test:2) hoja_m4 iso --extraer;;
+      test:3) hoja_m4 iso --arbol;;
+      test:4) hoja_m4 iso --autoentrada;;
+      *) t msg menu.option.bad 'opción desconocida: {opt}' opt "$o"; err "$msg";;
+    esac
+  done
+}
+
+hoja_m4(){
+  local modo=$1 accion=${2:-} ruta= particion= cargador= esp= valor= modulo=
+  local -a args=("$modo")
+  ruta=$(preguntar "$(tr_ m1.menu.path 'Ruta explícita (vacío cancela)')" '') || return 0
+  [ -n "$ruta" ] || return 0
+  case "$modo" in
+    instalar)
+      modulo=extras_boot.py
+      particion=$(preguntar "$(tr_ m3.menu.partition 'Número de partición (vacío cancela)')" '') || return 0
+      [ -n "$particion" ] || return 0
+      cargador=$(preguntar "$(tr_ boot.menu.loader 'Cargador: grub-bios, grub-dual, syslinux o extlinux')" '') || return 0
+      [ -n "$cargador" ] || return 0
+      args+=(--imagen "$ruta" --particion "$particion" --cargador "$cargador")
+      if [ "$cargador" = grub-dual ]; then
+        esp=$(preguntar "$(tr_ boot.menu.esp 'Número de partición ESP (vacío cancela)')" '') || return 0
+        [ -n "$esp" ] || return 0
+        args+=(--esp "$esp")
+      fi;;
+    menus)
+      modulo=extras_menus.py
+      args+=(--archivo "$ruta" "$accion")
+      if [ "$accion" = --id ]; then
+        valor=$(preguntar "$(tr_ menus.menu.id 'ID estable (vacío cancela)')" '') || return 0
+        [ -n "$valor" ] || return 0
+        args+=("$valor")
+        valor=$(preguntar "$(tr_ menus.menu.label 'Etiqueta (vacío cancela)')" '') || return 0
+        [ -n "$valor" ] || return 0
+        args+=(--etiqueta "$valor")
+        valor=$(preguntar "$(tr_ menus.menu.kernel 'Ruta del kernel (vacío cancela)')" '') || return 0
+        [ -n "$valor" ] || return 0
+        args+=(--kernel "$valor")
+      fi;;
+    iso)
+      modulo=extras_iso.py
+      args+=("$accion" "$ruta")
+      if [ "$accion" = --extraer ] || [ "$accion" = --arbol ]; then
+        valor=$(preguntar "$(tr_ m1.menu.output 'Salida nueva (vacío cancela)')" '') || return 0
+        [ -n "$valor" ] || return 0
+        args+=(--salida "$valor")
+      fi;;
+  esac
+  ejecutar_hoja "$modulo" "${args[@]}"
+}
+
 hoja(){
-  local modo=$1 tipo= ruta= salida= mapa= ejecutar= modulo=extras_analisis.py informe= margen= particion= formato=
+  local modo=$1 tipo= ruta= salida= mapa= modulo=extras_analisis.py informe= margen= particion= formato=
   if [ "$modo" = medir ]; then
     tipo=$(preguntar "$(tr_ capacity.method 'Medir: 1 bloque destructivo, 2 volumen montado, 0 cancelar')" 0) || return 0
     case "$tipo" in 1) tipo=--dispositivo;; 2) tipo=--volumen;; *) return 0;; esac
@@ -298,6 +380,13 @@ hoja(){
         args+=(--mapa "$mapa")
       fi;;
   esac
+  ejecutar_hoja "$modulo" "${args[@]}"
+}
+
+ejecutar_hoja(){
+  local modulo=$1 modo=$2 ejecutar=
+  shift
+  local -a args=("$@")
   printf 'CLI: ./forja_sd.sh --tipo %q ' "$modo"
   printf '%q ' "${args[@]:1}"
   printf '\n'
@@ -331,7 +420,11 @@ main(){
       --json) JSON=1;;
       --dry-run) DRYRUN=1;;
       --version) printf 'forja-sd %s\n' "$VERSION"; exit 0;;
-      --help|-h) resolver_lang; uso; exit 0;;
+      --help|-h)
+        case "$modo" in
+          instalar|menus|iso) args+=(--help);;
+          *) resolver_lang; uso; exit 0;;
+        esac;;
       --tipo) if [ $((i+1)) -lt ${#in[@]} ]; then modo=${in[$((i+1))]}; i=$((i+1)); else err "--tipo sin valor"; exit 2; fi;;
       *) args+=("${in[$i]}");;
     esac
