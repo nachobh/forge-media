@@ -91,9 +91,11 @@ def ovmf_de(arch):
 
 
 def argv_qemu(binario, ruta, como, memoria, uefi, ovmf, extra=(), anexos='',
-              arch='x86_64'):
+              arch='x86_64', qmp=None):
     orden = [binario, '-m', str(memoria), '-display', 'none', '-no-reboot',
              '-net', 'none', '-monitor', 'none', '-serial', 'stdio']
+    if qmp:
+        orden += ['-qmp', 'unix:%s,server,nowait' % qmp]
     arm = arch in ('aarch64', 'arm')
     if arm:
         orden += ['-machine', 'virt']
@@ -119,6 +121,62 @@ def argv_qemu(binario, ruta, como, memoria, uefi, ovmf, extra=(), anexos='',
         else:
             orden += ['-drive', 'file=' + ruta + ',if=virtio,snapshot=on', '-boot', 'n']
     return orden
+
+
+def leer_registro(registro):
+    with open(registro, 'rb') as f:
+        return f.read().decode('utf-8', 'replace')
+
+
+def matarme(proc):
+    if proc.poll() is None:
+        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            proc.wait(timeout=5)
+
+
+def lanzar(orden, registro, marca, segundos, hasta_fin=False):
+    """Lanza `orden` capturando el serial en `registro`. Con `hasta_fin` agota
+    el plazo (matriz re-evalúa el texto completo); si no, dicta en cuanto
+    aparece `marca` o un fallo explícito. Devuelve (veredicto, rc, texto)."""
+    veredicto, rc = None, 3
+    fin = time.monotonic() + segundos
+    with open(registro, 'wb') as serial:
+        proc = subprocess.Popen(orden, stdin=subprocess.DEVNULL,
+                                stdout=serial, stderr=subprocess.STDOUT,
+                                start_new_session=True,
+                                env={'LC_ALL': 'C', 'PATH': PATH, 'HOME': '/'})
+        try:
+            while time.monotonic() < fin:
+                texto = leer_registro(registro)
+                if hasta_fin:
+                    if proc.poll() is not None:
+                        break
+                    time.sleep(0.5)
+                    continue
+                if re.search(marca, texto, re.IGNORECASE):
+                    veredicto, rc = 'arranque_verificado', 0
+                    break
+                if re.search(FALLO, texto, re.IGNORECASE):
+                    veredicto, rc = 'fallo_de_arranque', 1
+                    break
+                if proc.poll() is not None:
+                    texto = leer_registro(registro)
+                    if re.search(marca, texto, re.IGNORECASE):
+                        veredicto, rc = 'arranque_verificado', 0
+                    else:
+                        veredicto, rc = 'qemu_termino_sin_evidencia', 1
+                    break
+                time.sleep(0.5)
+        finally:
+            matarme(proc)
+    texto = leer_registro(registro)
+    if veredicto is None:
+        veredicto = 'sin_evidencia_en_plazo'
+    return veredicto, rc, texto
 
 
 def cmd_qemu(args):
@@ -199,45 +257,9 @@ def cmd_qemu(args):
             blocked('falta_qemu_system_' + args.arch)
         registro = os.path.join(carpeta, 'serial.log')
         print('ARTEFACTO=' + registro)
-        veredicto, rc = None, 3
-        fin = time.monotonic() + args.segundos
-        with open(registro, 'wb') as serial:
-            proc = subprocess.Popen(orden, stdin=subprocess.DEVNULL,
-                                    stdout=serial, stderr=subprocess.STDOUT,
-                                    start_new_session=True,
-                                    env={'LC_ALL': 'C', 'PATH': PATH, 'HOME': '/'})
-            try:
-                while time.monotonic() < fin:
-                    with open(registro, 'rb') as f:
-                        texto = f.read().decode('utf-8', 'replace')
-                    if re.search(args.marca, texto, re.IGNORECASE):
-                        veredicto, rc = 'arranque_verificado', 0
-                        break
-                    if re.search(FALLO, texto, re.IGNORECASE):
-                        veredicto, rc = 'fallo_de_arranque', 1
-                        break
-                    if proc.poll() is not None:
-                        with open(registro, 'rb') as f:
-                            texto = f.read().decode('utf-8', 'replace')
-                        if re.search(args.marca, texto, re.IGNORECASE):
-                            veredicto, rc = 'arranque_verificado', 0
-                        else:
-                            veredicto, rc = 'qemu_termino_sin_evidencia', 1
-                        break
-                    time.sleep(0.5)
-            finally:
-                if proc.poll() is None:
-                    os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-                    try:
-                        proc.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-                        proc.wait(timeout=5)
-        if veredicto is None:
-            veredicto = 'sin_evidencia_en_plazo'
+        veredicto, rc, _ = lanzar(orden, registro, args.marca, args.segundos)
         common.salida(args, {'imagen': args.imagen, 'como': como, 'arch': args.arch,
-                             'veredicto': veredicto, 'rc_qemu': proc.poll(),
-                             'registro': registro})
+                             'veredicto': veredicto, 'registro': registro})
         return rc
     return common.main_seguro(work)
 

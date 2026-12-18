@@ -6,6 +6,26 @@ el proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [0.8.0] - 2026-12-18
+### Añadido (M5: QEMU y matriz de evidencia)
+- `matriz --casos ARCHIVO.json [--salida DIR]`: ejecuta casos declarados
+  (imagen, papel, arquitectura, firmware, título/etiquetas o marca) y emite
+  `informe.json` con serial, SHA-256 de la fuente antes/después y capturas
+  por caso. La fuente alterada durante la prueba convierte el caso en
+  inconcluyente pase lo que pase; caso ausente o bloqueado nunca cuenta
+  como verde. rc global: 1 si algún negativo, 0 solo si todos verdes, 3 en
+  otro caso.
+- `extras_qmp.py`: cliente QMP mínimo (handshake, `screendump`, `send-key`,
+  `quit`) sobre socket unix privado; `qemu`/`matriz` añaden `-qmp` cuando el
+  caso pide capturas o navegación.
+- `extras_veredicto.py`: veredicto por título de menú + TODAS las etiquetas
+  en el serial sin escapes ANSI; rescue/PXE/panic → 1; evidencia insuficiente
+  → 3. `qemu` conserva la semántica de `--marca`.
+- Menú Probar: opción 6) matriz. Tests: `test_qmp` (servidor QMP falso),
+  `test_veredicto` (escapes, títulos incompletos, negativos), `test_matriz`
+  (agregación, fuente alterada, QMP ausente, ids duplicados) y `MatrizReal`
+  opt-in con `FORGE_QEMU=1` (Alpine armv7 real hasta GRUB vía matriz).
+
 ## [0.7.1] - 2026-12-18
 ### Añadido (herramientas ARM/lz4/xorriso/mtools ya instaladas en el host)
 - `qemu --arch arm|aarch64`: `-machine virt` + UEFI AAVMF (VARS copiado a

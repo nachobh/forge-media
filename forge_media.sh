@@ -4,7 +4,7 @@
 set -uo pipefail
 export LC_ALL=C
 
-VERSION="0.7.1"
+VERSION="0.8.0"
 SCRIPT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 LANGUI=es
 LANGUI_CLI=
@@ -101,7 +101,7 @@ uso(){
   printf '%s\n' "$_t"
   t _t cli.usage.herramientas '  herramientas  inventario de binarios, paquetes y degradaciones'
   printf '%s\n' "$_t"
-  t _t cli.usage.pend '  (analizar, superficie, checksum, clonar, fat32, medir, recortar, disenar, formatear, imagen, importar, vbr, instalar, menus, iso, expandir, agregar, qemu: implementados; matriz, grabar, ext4, editar: hitos siguientes)'
+  t _t cli.usage.pend '  (analizar, superficie, checksum, clonar, fat32, medir, recortar, disenar, formatear, imagen, importar, vbr, instalar, menus, iso, expandir, agregar, qemu, matriz: implementados; grabar, ext4, editar: hitos siguientes)'
   printf '%s\n' "$_t"
   t _t cli.usage.rc 'Códigos: 0 objetivo verificado · 1 negativo demostrado · 2 uso/bloqueo · 3 inconcluyente'
   printf '%s\n' "$_t"
@@ -111,7 +111,7 @@ uso(){
 
 es_modo(){
   case "$1" in
-    herramientas|analizar|superficie|checksum|clonar|fat32|medir|recortar|disenar|formatear|imagen|importar|vbr|instalar|menus|iso|expandir|agregar|qemu) return 0;;
+    herramientas|analizar|superficie|checksum|clonar|fat32|medir|recortar|disenar|formatear|imagen|importar|vbr|instalar|menus|iso|expandir|agregar|qemu|matriz) return 0;;
     ext4|editar|matriz|grabar)
       return 1;;
     *) return 2;;
@@ -132,6 +132,7 @@ despachar_extra(){
       iso) modulo=extras_iso.py;;
       expandir|agregar) modulo=extras_multiboot.py;;
       qemu) modulo=extras_qemu.py;;
+      matriz) modulo=extras_matriz.py;;
     esac
     exec python3 "$SCRIPT_DIR/$modulo" "$modo" "$@"
   else
@@ -280,13 +281,14 @@ menu_m4(){
         "$(tr_ menus.menu.edit 'editar una entrada de menú')" \
         "$(tr_ multiboot.menu.add 'agregar ISO al menú multiboot')"
     else
-      printf '=== %s ===\n  1) %s\n  2) %s\n  3) %s\n  4) %s\n  5) %s\n' \
+      printf '=== %s ===\n  1) %s\n  2) %s\n  3) %s\n  4) %s\n  5) %s\n  6) %s\n' \
         "$(tr_ menu.test 'Probar (QEMU)')" \
         "$(tr_ iso.menu.inspect 'inspeccionar catálogo El Torito')" \
         "$(tr_ iso.menu.extract 'extraer ISO o ZIP')" \
         "$(tr_ iso.menu.build 'crear ISO desde árbol')" \
         "$(tr_ iso.menu.profile 'detectar perfil y proponer entrada GRUB')" \
-        "$(tr_ qemu.menu.launch 'arrancar imagen en QEMU (CD o disco)')"
+        "$(tr_ qemu.menu.launch 'arrancar imagen en QEMU (CD o disco)')" \
+        "$(tr_ matriz.menu.run 'ejecutar la matriz de evidencia QEMU')"
     fi
     printf '  0) %s\n' "$(tr_ menu.back 'Volver')"
     o=$(preguntar "$(tr_ menu.option 'Opción')" 0) || return 0
@@ -301,6 +303,7 @@ menu_m4(){
       test:3) hoja_m4 iso --arbol;;
       test:4) hoja_m4 iso --autoentrada;;
       test:5) hoja_m4 qemu;;
+      test:6) hoja_m4 matriz;;
       *) t msg menu.option.bad 'opción desconocida: {opt}' opt "$o"; err "$msg";;
     esac
   done
@@ -364,6 +367,10 @@ hoja_m4(){
       args+=(--como "$valor")
       valor=$(preguntar "$(tr_ qemu.menu.seconds 'Segundos de prueba (10-600)')" 120) || return 0
       args+=(--segundos "$valor")
+      ;;
+    matriz)
+      modulo=extras_matriz.py
+      args+=(--casos "$ruta")
       ;;
   esac
   ejecutar_hoja "$modulo" "${args[@]}"
