@@ -305,6 +305,16 @@ Three user-facing flows built on the M1–M4 machinery:
   initrd (the initrd is read from its own isolinux/syslinux config, not
   guessed) and boots with `console=ttyS0`, which is the only way to get real
   serial evidence from ISOs that do not put a console on the serial line.
+- `--arch arm|aarch64` boots ARM images: `-machine virt` with UEFI firmware
+  (AAVMF; the writable VARS is a private copy, `/usr/share` is never written)
+  and the CD/disk attached through virtio-scsi, which is the path ARM guests
+  and their initrds actually see. Verified against a real Alpine armv7 ISO up
+  to GRUB and kernel boot. `--uefi` on x86 was fixed too (invalid pflash
+  syntax; Debian's `OVMF_CODE_4M.fd` naming is probed).
+- `expandir` also decompresses lz4 frames (magic `04 22 4D 18`) through the
+  `lz4` binary when present. Note: `file`-style extensions lie — the corpus's
+  `dsl-2024.rc7.lz4.iso` is actually a raw ISO, which magic detection handles
+  correctly by doing nothing.
 
 ## Isolated tests
 

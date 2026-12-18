@@ -23,6 +23,7 @@ from i18n import t
 
 CHUNK = 1024 * 1024
 MAGIC_COMPRES = ((b'\x1f\x8b', 'gzip'), (b'\xfd7zXZ\x00', 'xz'),
+                 (b'\x04"M\x18', 'lz4'),
                  (b'PK\x03\x04', 'zip'), (b'PK\x05\x06', 'zip'))
 EXT_IMG = ('.img', '.iso', '.raw', '.ima', '.bin')
 KERNEL_PREFIJOS = ('vmlinuz', 'bzimage', 'linux')
@@ -104,6 +105,26 @@ def flujo_de(fd, formato, miembro):
         return gzip.GzipFile(fileobj=os.fdopen(os.dup(fd), 'rb'))
     if formato == 'xz':
         return lzma.LZMAFile(os.fdopen(os.dup(fd), 'rb'))
+    if formato == 'lz4':
+        if not common.disponible('lz4'):
+            raise Bloqueo(t('multiboot.blocked', 'Agregado rechazado: {reason}',
+                            reason='falta_lz4'))
+        proc = subprocess.Popen(['lz4', '-dc'],
+                                stdin=os.fdopen(os.dup(fd), 'rb'),
+                                stdout=subprocess.PIPE,
+                                env={'LC_ALL': 'C', 'PATH': PATH, 'HOME': '/'})
+        class _Lz4:
+            def __enter__(self):
+                return self
+            def __exit__(self, *exc):
+                self.close()
+                return False
+            def read(self, n):
+                return proc.stdout.read(n)
+            def close(self):
+                proc.stdout.close()
+                proc.wait(timeout=30)
+        return _Lz4()
     os.lseek(fd, 0, os.SEEK_SET)
     zf = zipfile.ZipFile(os.fdopen(os.dup(fd), 'rb'))
     return zf.open(miembro)
@@ -185,7 +206,7 @@ def cmd_expandir(args):
         fd = abrir_origen(args.origen)
         try:
             tipos = magicos(fd)
-            compresor = next((x for x in tipos if x in ('gzip', 'xz', 'zip')), None)
+            compresor = next((x for x in tipos if x in ('gzip', 'xz', 'zip', 'lz4')), None)
             if not compresor:
                 common.fallo('origen_no_comprimido:' + ','.join(tipos or ['desconocido']))
             miembro = None
@@ -263,7 +284,7 @@ def cmd_agregar(args):
         temporal_iso = None
         try:
             tipos = magicos(fd_iso)
-            compresor = next((x for x in tipos if x in ('gzip', 'xz', 'zip')), None)
+            compresor = next((x for x in tipos if x in ('gzip', 'xz', 'zip', 'lz4')), None)
             origen_iso, origen_fd = args.iso, fd_iso
             if compresor:
                 acciones_extra = t('multiboot.agregar.autodescomprime',

@@ -94,6 +94,36 @@ class Qemu(unittest.TestCase):
         self.assertEqual(rc, 2)   # ausencia es uso, no evidencia incompleta
         self.assertIn('imagen_no_existe', texto)
 
+    def test_arm_dry_run(self):
+        code = os.path.join(self.td, 'CODE.fd')
+        Path(code).write_bytes(b'\x00' * 64)
+        Path(self.td, 'VARS.fd').write_bytes(b'\x00' * 64)
+        with mock.patch.object(q, 'OVMF_CANDIDATOS', {'arm': (code,)}):
+            rc, texto = self._run(['qemu', '--imagen', self.iso, '--como', 'cd',
+                                   '--arch', 'arm', '--dry-run'])
+        self.assertEqual(rc, 0)
+        self.assertIn('-machine virt', texto)
+        self.assertIn('scsi-cd,drive=cd0', texto)
+        self.assertIn('if=pflash,format=raw,readonly=on', texto)
+        self.assertNotIn('format=ro,', texto)
+
+    def test_arm_disco_snapshot(self):
+        code = os.path.join(self.td, 'CODE.fd')
+        Path(code).write_bytes(b'\x00' * 64)
+        Path(self.td, 'VARS.fd').write_bytes(b'\x00' * 64)
+        with mock.patch.object(q, 'OVMF_CANDIDATOS', {'arm': (code,)}):
+            rc, texto = self._run(['qemu', '--imagen', self.img, '--como', 'disco',
+                                   '--arch', 'arm', '--dry-run'])
+        self.assertEqual(rc, 0)
+        self.assertIn('scsi-hd,drive=d0', texto)
+        self.assertIn('snapshot=on', texto)
+
+    def test_kernel_en_arm_bloqueado(self):
+        rc, texto = self._run(['qemu', '--imagen', self.iso, '--como', 'kernel',
+                               '--arch', 'arm', '--dry-run'])
+        self.assertEqual(rc, 2)
+        self.assertIn('kernel_requiere_x86', texto)
+
     def test_snapshot_en_disco(self):
         rc, texto = self._run(['qemu', '--imagen', self.img, '--como', 'disco',
                                '--dry-run'])
@@ -114,6 +144,17 @@ class QemuReal(unittest.TestCase):
             rc = q.main(['qemu', '--imagen', str(CORPUS / 'dCore-stretch64.iso'),
                          '--como', 'kernel', '--segundos', '240',
                          '--marca', r'login|root@|\$ '])
+        self.assertEqual(rc, 0, buf.getvalue()[-2000:])
+
+    def test_arranque_alpine_arm(self):
+        iso = next((p for p in CORPUS.glob('alpine*armv7*.iso') if p.is_file()), None)
+        if iso is None:
+            self.skipTest('sin ISO armv7')
+        buf = StringIO()
+        with redirect_stdout(buf), redirect_stderr(buf):
+            rc = q.main(['qemu', '--imagen', str(iso), '--como', 'cd',
+                         '--arch', 'arm', '--segundos', '240',
+                         '--marca', r'Booting|login|GNU GRUB'])
         self.assertEqual(rc, 0, buf.getvalue()[-2000:])
 
     def test_dry_run_como_kernel(self):

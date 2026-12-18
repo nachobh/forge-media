@@ -17,7 +17,8 @@ from extras_multiboot import detectar_kernel, magicos
 from extras_seguridad import Bloqueo
 from i18n import t
 
-MARCADOR = r'login:|GRUB [0-9]|Booting|Linux version|isolinux|Press (Tab|Enter|a key)'
+MARCADOR = (r'login:|GNU GRUB|GRUB [0-9]|Booting|Linux version|isolinux'
+            r'|Press (Tab|Enter|a key)')
 FALLO = r'Kernel panic|no bootable|not bootable|boot failed|no boot device'
 ARQUITECTURAS = ('x86_64', 'i386', 'aarch64', 'arm')
 
@@ -65,18 +66,58 @@ def extraer_pareja(fd, size, carpeta, linux, initrd):
     return extra
 
 
-def argv_qemu(binario, ruta, como, memoria, uefi, ovmf, extra=(), anexos=''):
+OVMF_CANDIDATOS = {
+    'x86_64': ('/usr/share/OVMF/OVMF_CODE_4M.fd', '/usr/share/OVMF/OVMF_CODE.fd',
+               '/usr/share/edk2/x64/OVMF_CODE.4m.fd'),
+    'aarch64': ('/usr/share/AAVMF/AAVMF_CODE.fd',),
+    'arm': ('/usr/share/AAVMF/AAVMF32_CODE.fd', '/usr/share/AAVMF/AAVMF_CODE.fd'),
+}
+
+
+def ovmf_de(arch):
+    """CODE de solo lectura y su VARS hermano; nunca rutas de /usr/share abiertas a escritura."""
+    for code in OVMF_CANDIDATOS.get(arch, ()):
+        if not os.path.isfile(code):
+            continue
+        base = os.path.dirname(code)
+        candidatos = [os.path.join(base, os.path.basename(code).replace('_CODE', '_VARS')),
+                      os.path.join(base, 'OVMF_VARS_4M.fd'),
+                      os.path.join(base, 'OVMF_VARS.fd'),
+                      os.path.join(base, 'AAVMF_VARS.fd')]
+        for v in candidatos:
+            if os.path.isfile(v):
+                return code, v
+    return None, None
+
+
+def argv_qemu(binario, ruta, como, memoria, uefi, ovmf, extra=(), anexos='',
+              arch='x86_64'):
     orden = [binario, '-m', str(memoria), '-display', 'none', '-no-reboot',
              '-net', 'none', '-monitor', 'none', '-serial', 'stdio']
+    arm = arch in ('aarch64', 'arm')
+    if arm:
+        orden += ['-machine', 'virt']
     if uefi:
-        orden += ['-drive', 'if=pflash,format=ro,file=' + ovmf]
+        orden += ['-drive', 'if=pflash,format=raw,readonly=on,file=' + ovmf[0],
+                  '-drive', 'if=pflash,format=raw,file=' + ovmf[1]]
     if como == 'cd':
-        orden += ['-cdrom', ruta, '-boot', 'd']
+        if arm:
+            # virt no tiene IDE: virtio-scsi es la vía que los initrd conocen.
+            orden += ['-drive', 'if=none,id=cd0,media=cdrom,readonly=on,file=' + ruta,
+                      '-device', 'virtio-scsi-pci',
+                      '-device', 'scsi-cd,drive=cd0,bootindex=0']
+        else:
+            orden += ['-cdrom', ruta, '-boot', 'd']
     elif como == 'kernel':
         orden += list(extra) + ['-append', 'console=ttyS0' + ((' ' + anexos) if anexos else '')]
     else:
         # snapshot=on: la fuente jamás se escribe, ni siquiera con --dispositivo.
-        orden += ['-drive', 'file=' + ruta + ',if=virtio,snapshot=on', '-boot', 'n']
+        if arm:
+            orden += ['-drive', 'if=none,id=d0,snapshot=on,file=' + ruta,
+                      '-device', 'virtio-scsi-pci',
+                      '-device', 'scsi-hd,drive=d0,bootindex=0']
+        else:
+            orden += ['-drive', 'file=' + ruta + ',if=virtio,snapshot=on', '-boot', 'n']
     return orden
 
 
@@ -110,19 +151,22 @@ def cmd_qemu(args):
         if como == 'disco' and not ('mbr' in tipos or 'gpt' in tipos):
             blocked('disco_requiere_mbr_o_gpt')
         binario = common.disponible('qemu-system-' + args.arch)
-        uefi = args.uefi
+        uefi = args.uefi or args.arch in ('aarch64', 'arm')  # ARM no tiene BIOS
+        carpeta = tempfile.mkdtemp(prefix='forge-qemu-')
         ovmf = None
         if uefi:
-            for candidato in ('/usr/share/OVMF/OVMF_CODE.fd',
-                              '/usr/share/edk2/x64/OVMF_CODE.4m.fd'):
-                if os.path.isfile(candidato):
-                    ovmf = candidato
-                    break
-            if ovmf is None:
-                blocked('ovmf_no_disponible')
-        carpeta = tempfile.mkdtemp(prefix='forge-qemu-')
+            code, variables = ovmf_de(args.arch)
+            if code is None:
+                blocked('ovmf_no_disponible_' + args.arch)
+            # VARS debe ser escribible: copia privada, /usr/share intacto.
+            copia = os.path.join(carpeta, 'vars.fd')
+            with open(variables, 'rb') as f_orig, open(copia, 'wb') as f_dst:
+                f_dst.write(f_orig.read())
+            ovmf = (code, copia)
         extra, anexos = [], args.cmdline
         if como == 'kernel':
+            if args.arch in ('aarch64', 'arm'):
+                blocked('kernel_requiere_x86')
             fd = os.open(args.imagen, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             try:
                 linux, initrd, opciones = detectar_kernel(fd, st.st_size)
@@ -140,7 +184,8 @@ def cmd_qemu(args):
             finally:
                 os.close(fd)
         orden = argv_qemu(binario or 'qemu-system-' + args.arch, args.imagen,
-                          como, args.memoria, uefi, ovmf, extra, anexos)
+                          como, args.memoria, uefi, ovmf, extra, anexos,
+                          args.arch)
         if args.dry_run:
             acciones = t('qemu.plan',
                          'Lanzar {orden}; capturar serial; marca {marca}; '

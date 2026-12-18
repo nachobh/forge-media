@@ -6,6 +6,20 @@ el proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [0.7.1] - 2026-12-18
+### Añadido (herramientas ARM/lz4/xorriso/mtools ya instaladas en el host)
+- `qemu --arch arm|aarch64`: `-machine virt` + UEFI AAVMF (VARS copiado a
+  directorio privado; /usr/share intacto) y CD/disco por virtio-scsi.
+  Arranque real verificado: Alpine standard armv7 hasta GRUB y `Booting`.
+- `expandir` soporta marcos lz4 (mágico 04 22 4D 18) vía binario `lz4`.
+### Arreglado
+- `--uefi` en x86 usaba `-drive if=pflash,format=ro` (sintaxis inválida) y
+  no conocía el nombre Debian `OVMF_CODE_4M.fd`: ahora CODE readonly=on +
+  copia privada de VARS, con candidatos por arquitectura.
+- Imagen ausente devolvía rc 3 (evidencia incompleta); es rc 2 (uso).
+- Tests: argv ARM (virt/pflash/scsi-cd/scsi-hd/snapshot), kernel+arm
+  bloqueado, lz4 sintético con el CLI real, arranque ARM real opt-in.
+
 ## [0.7.0] - 2026-12-18
 ### Añadido (flujos multiboot pedidos: SD/USB/discos con ISOs reales)
 - `expandir`: descompresión en streaming de `.gz`/`.xz`/`.zip` con detección

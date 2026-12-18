@@ -115,6 +115,20 @@ class Expandir(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(Path(salida).read_bytes(), mbr_sintetico())
 
+    def test_lz4(self):
+        import shutil
+        import subprocess
+        if not shutil.which('lz4'):
+            self.skipTest('lz4 no instalado')
+        crudo = os.path.join(self.td, 'raw.img')
+        datos = mbr_sintetico() * 100
+        Path(crudo).write_bytes(datos)
+        subprocess.run(['lz4', '-q', crudo, crudo + '.lz4'], check=True)
+        salida = os.path.join(self.td, 'raw.img.bin')
+        rc, _ = self._run('expandir', '--origen', crudo + '.lz4', '--salida', salida)
+        self.assertEqual(rc, 0)
+        self.assertEqual(Path(salida).read_bytes(), datos)
+
     def test_no_comprimido(self):
         origen = self._origen('plano.iso', self.iso)
         rc, _ = self._run('expandir', '--origen', origen,
