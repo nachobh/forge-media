@@ -185,7 +185,7 @@ class F3(unittest.TestCase):
         # los catálogos ACTUALES, así que este test garantiza identidad del
         # SCRIPT, no del catálogo histórico; el mapeo de marca es el único
         # delta explícitamente aprobado y el script M1 no colisiona con él.
-        baseline = subprocess.check_output(['git', 'show', '548ba89:forja_sd.sh']).decode()
+        baseline = subprocess.check_output(['git', 'show', 'ad7d1ae:forja_sd.sh']).decode()
         # el renombrado forja→forge es cosmético: normalizamos el baseline con
         # el mismo mapeo mecánico para seguir exigiendo identidad byte a byte
         for viejo, nuevo in (('forja_sd.sh', 'forge_media.sh'),
