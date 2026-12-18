@@ -4,7 +4,7 @@
 set -uo pipefail
 export LC_ALL=C
 
-VERSION="0.6.1"
+VERSION="0.7.0"
 SCRIPT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 LANGUI=es
 LANGUI_CLI=
@@ -101,7 +101,7 @@ uso(){
   printf '%s\n' "$_t"
   t _t cli.usage.herramientas '  herramientas  inventario de binarios, paquetes y degradaciones'
   printf '%s\n' "$_t"
-  t _t cli.usage.pend '  (analizar, superficie, checksum, clonar, medir, disenar, instalar, qemu, grabar: hitos siguientes)'
+  t _t cli.usage.pend '  (analizar, superficie, checksum, clonar, fat32, medir, recortar, disenar, formatear, imagen, importar, vbr, instalar, menus, iso, expandir, agregar, qemu: implementados; matriz, grabar, ext4, editar: hitos siguientes)'
   printf '%s\n' "$_t"
   t _t cli.usage.rc 'Códigos: 0 objetivo verificado · 1 negativo demostrado · 2 uso/bloqueo · 3 inconcluyente'
   printf '%s\n' "$_t"
@@ -111,8 +111,8 @@ uso(){
 
 es_modo(){
   case "$1" in
-    herramientas|analizar|superficie|checksum|clonar|fat32|medir|recortar|disenar|formatear|imagen|importar|vbr|instalar|menus|iso) return 0;;
-    ext4|editar|qemu|matriz|grabar)
+    herramientas|analizar|superficie|checksum|clonar|fat32|medir|recortar|disenar|formatear|imagen|importar|vbr|instalar|menus|iso|expandir|agregar|qemu) return 0;;
+    ext4|editar|matriz|grabar)
       return 1;;
     *) return 2;;
   esac
@@ -130,6 +130,8 @@ despachar_extra(){
       instalar) modulo=extras_boot.py;;
       menus) modulo=extras_menus.py;;
       iso) modulo=extras_iso.py;;
+      expandir|agregar) modulo=extras_multiboot.py;;
+      qemu) modulo=extras_qemu.py;;
     esac
     exec python3 "$SCRIPT_DIR/$modulo" "$modo" "$@"
   else
@@ -208,16 +210,26 @@ menu_diag(){
 menu_rescate(){
   local o= _t=
   while true; do
-    printf '=== %s ===\n  1) clonar\n  2) FAT32\n  0) %s\n' \
-      "$(tr_ menu.rescue 'Rescate')" "$(tr_ menu.back 'Volver')"
+    printf '=== %s ===\n  1) clonar\n  2) FAT32\n  3) %s\n  0) %s\n' \
+      "$(tr_ menu.rescue 'Rescate')" "$(tr_ multiboot.menu.expand 'expandir imagen comprimida')" "$(tr_ menu.back 'Volver')"
     o=$(preguntar "$(tr_ menu.option 'Opción')" 0) || return 0
     case "$o" in
       0) return 0;;
       1) hoja clonar;;
       2) hoja fat32;;
+      3) hoja_expandir;;
       *) t _t menu.option.bad 'opción desconocida: {opt}' opt "$o"; err "$_t";;
     esac
   done
+}
+
+hoja_expandir(){
+  local origen= salida=
+  origen=$(preguntar "$(tr_ m1.menu.path 'Ruta explícita (vacío cancela)')" '') || return 0
+  [ -n "$origen" ] || return 0
+  salida=$(preguntar "$(tr_ multiboot.menu.output 'Salida de la imagen descomprimida (vacío cancela)')" '') || return 0
+  [ -n "$salida" ] || return 0
+  ejecutar_hoja extras_multiboot.py expandir --origen "$origen" --salida "$salida"
 }
 
 menu_capacidad(){
@@ -261,18 +273,20 @@ menu_m4(){
   local grupo=$1 o= msg=
   while true; do
     if [ "$grupo" = boot ]; then
-      printf '=== %s ===\n  1) %s\n  2) %s\n  3) %s\n' \
+      printf '=== %s ===\n  1) %s\n  2) %s\n  3) %s\n  4) %s\n' \
         "$(tr_ menu.boot 'Arranque')" \
         "$(tr_ boot.menu.install 'instalar cargador en imagen')" \
         "$(tr_ menus.menu.list 'listar entradas de menú')" \
-        "$(tr_ menus.menu.edit 'editar una entrada de menú')"
+        "$(tr_ menus.menu.edit 'editar una entrada de menú')" \
+        "$(tr_ multiboot.menu.add 'agregar ISO al menú multiboot')"
     else
-      printf '=== %s ===\n  1) %s\n  2) %s\n  3) %s\n  4) %s\n' \
+      printf '=== %s ===\n  1) %s\n  2) %s\n  3) %s\n  4) %s\n  5) %s\n' \
         "$(tr_ menu.test 'Probar (QEMU)')" \
         "$(tr_ iso.menu.inspect 'inspeccionar catálogo El Torito')" \
         "$(tr_ iso.menu.extract 'extraer ISO o ZIP')" \
         "$(tr_ iso.menu.build 'crear ISO desde árbol')" \
-        "$(tr_ iso.menu.profile 'detectar perfil y proponer entrada GRUB')"
+        "$(tr_ iso.menu.profile 'detectar perfil y proponer entrada GRUB')" \
+        "$(tr_ qemu.menu.launch 'arrancar imagen en QEMU (CD o disco)')"
     fi
     printf '  0) %s\n' "$(tr_ menu.back 'Volver')"
     o=$(preguntar "$(tr_ menu.option 'Opción')" 0) || return 0
@@ -281,10 +295,12 @@ menu_m4(){
       boot:1) hoja_m4 instalar;;
       boot:2) hoja_m4 menus --listar;;
       boot:3) hoja_m4 menus --id;;
+      boot:4) hoja_m4 agregar;;
       test:1) hoja_m4 iso --inspeccionar;;
       test:2) hoja_m4 iso --extraer;;
       test:3) hoja_m4 iso --arbol;;
       test:4) hoja_m4 iso --autoentrada;;
+      test:5) hoja_m4 qemu;;
       *) t msg menu.option.bad 'opción desconocida: {opt}' opt "$o"; err "$msg";;
     esac
   done
@@ -330,6 +346,25 @@ hoja_m4(){
         [ -n "$valor" ] || return 0
         args+=(--salida "$valor")
       fi;;
+    agregar)
+      modulo=extras_multiboot.py
+      args+=(--imagen "$ruta")
+      valor=$(preguntar "$(tr_ multiboot.menu.iso 'ISO o imagen comprimida a agregar (vacío cancela)')" '') || return 0
+      [ -n "$valor" ] || return 0
+      args+=(--iso "$valor")
+      valor=$(preguntar "$(tr_ multiboot.menu.id 'id estable de la entrada (vacío = derivado del nombre)')" '') || return 0
+      [ -n "$valor" ] && args+=(--id "$valor")
+      valor=$(preguntar "$(tr_ multiboot.menu.title 'Título en el menú (vacío = nombre del fichero)')" '') || return 0
+      [ -n "$valor" ] && args+=(--titulo "$valor")
+      ;;
+    qemu)
+      modulo=extras_qemu.py
+      args+=(--imagen "$ruta")
+      valor=$(preguntar "$(tr_ qemu.menu.como 'Papel de la imagen: auto, cd o disco')" auto) || return 0
+      args+=(--como "$valor")
+      valor=$(preguntar "$(tr_ qemu.menu.seconds 'Segundos de prueba (10-600)')" 120) || return 0
+      args+=(--segundos "$valor")
+      ;;
   esac
   ejecutar_hoja "$modulo" "${args[@]}"
 }

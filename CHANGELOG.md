@@ -6,6 +6,34 @@ el proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [0.7.0] - 2026-12-18
+### Añadido (flujos multiboot pedidos: SD/USB/discos con ISOs reales)
+- `expandir`: descompresión en streaming de `.gz`/`.xz`/`.zip` con detección
+  por mágicos (nunca por extensión), temporal+fsync+rename, rechazo de salida
+  existente, verificación de mágicos del resultado y SHA-256. En zips con
+  varios miembros arrancables hay que nombrar `--miembro`. rc 1 = descomprimido
+  pero no reconocible (el fichero se conserva). Probado contra el corpus real
+  (piCore .gz → MBR verificado).
+- `agregar`: flujo tipo YUMi — copia la ISO (autodescomprimiendo orígenes
+  comprimidos) a `/ISO/<id>.iso` de la partición de arranque del medio y
+  registra la entrada GRUB loopback idempotente (`iso-scan/filename`), con
+  kernel detectado en la ISO y override `--linux/--initrd/--cmdline`. Root +
+  frase exacta; bloque `# forge-media:id=<id>` reemplazable. Probado en metal:
+  medio FAT32 con grub.cfg + dCore real (SHA-256 de la copia verificado,
+  `grub-script-check` OK, entrada original conservada).
+- `qemu`: arranque de la imagen en QEMU con veredicto desde el serial
+  (0 verificado / 1 fallo demostrado / 3 sin evidencia). `cd` y `disco` nunca
+  escriben la fuente (`-cdrom`, `snapshot=on`). `kernel` extrae vmlinuz+initrd
+  de la ISO — el initrd lo dicta su isolinux/syslinux, no se adivina — y
+  arranca con `console=ttyS0`, única evidencia serial real con ISOs sin
+  consola serial. Arranque real verificado: dCore-stretch64 hasta
+  `root login on tty1`.
+- Menús: Rescate gana «expandir»; Arranque gana «agregar ISO al menú
+  multiboot»; Probar (QEMU) gana «arrancar imagen en QEMU». `qemu` deja de ser
+  modo pendiente; `--help` refleja los modos vivos reales.
+- Tests: `test_multiboot.py` (15) y `test_qemu.py` (10, con integración real
+  opt-in `FORGE_QEMU=1` contra el corpus). Suite 264/264 (22 skips).
+
 ## [0.6.1] - 2026-12-18
 ### Arreglado (revisión Codex del renombrado)
 - El título interactivo del menú seguía diciendo «Forja SD» en los dos

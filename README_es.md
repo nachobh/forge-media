@@ -69,8 +69,8 @@ preferencia > es. Para colaborar con traducciones: localiza la clave en
 ## Estado del proyecto
 
 Hito M4 (0.5.0): cargadores, menús y perfiles ISO sobre imágenes y
-archivos. La 0.6.0 es el renombrado a forge-media (SD, USB y discos duros), sin
-cambios funcionales. M1–M3 siguen disponibles; `recortar` sigue produciendo
+archivos. La 0.6.0 es el renombrado a forge-media (SD, USB y discos duros); la
+0.7.0 añade los flujos multiboot `expandir`, `agregar` y `qemu`. M1–M3 siguen disponibles; `recortar` sigue produciendo
 planes, sin publicar en metal.
 La ayuda breve heredada se conserva para mantener la interfaz ES existente;
 los modos M4 tienen su propio `--help`. Siguientes hitos: matriz QEMU y grabado.
@@ -278,6 +278,33 @@ GRUB para el perfil sintético `forja-grub-demo-v1` (configuración exacta de
 `PROFILE_CONFIG` en `extras_iso.py`), con la ISO colocada en `/iso` al arrancar.
 Una ISO desconocida se inventaría y devuelve 3; no se confunde El Torito con el
 arranque de Linux desde un fichero. No hay perfiles certificados de distribuciones.
+
+## Flujos multiboot (0.7.0)
+
+Tres flujos de usuario construidos sobre la maquinaria M1–M4:
+
+- `expandir --origen ARCHIVO --salida ARCHIVO [--miembro NOMBRE]`:
+  descompresión en streaming de imágenes `.gz`/`.xz`/`.zip` (detectadas por
+  mágicos, nunca por extensión), temporal + fsync + rename, rechaza salidas
+  existentes, verifica los mágicos del resultado (ISO9660/MBR/GPT/uImage) e
+  imprime su SHA-256. Un zip con varios miembros arrancables exige
+  `--miembro`. El código 1 significa «descomprimido pero no reconocible como
+  imagen arrancable» (el fichero se conserva).
+- `agregar --imagen MEDIO --iso ORIGEN [--id ID] [--titulo T]`: el flujo tipo
+  YUMi. Copia la ISO (descomprimiendo orígenes comprimidos automáticamente) a
+  `/ISO/<id>.iso` en la partición de arranque del medio y registra una entrada
+  GRUB loopback idempotente (`iso-scan/filename`), con el kernel detectado
+  dentro de la ISO y override por `--linux/--initrd/--cmdline`. Requiere root
+  y la frase exacta de autorización; el bloque de entrada se marca con
+  `# forge-media:id=<id>` y repetir el comando lo reemplaza en su sitio.
+- `qemu --imagen ARCHIVO [--como auto|cd|disco|kernel] [--segundos N]
+  [--marca REGEX]`: arranca la imagen en QEMU y emite veredicto desde el
+  serial capturado: 0 arranque verificado (marca vista), 1 fallo de arranque
+  demostrado, 3 sin evidencia en el plazo. `cd`/`disco` nunca escriben la
+  fuente (`-cdrom` / `snapshot=on`). `kernel` extrae kernel e initrd de la ISO
+  (el initrd lo dicta su propio isolinux/syslinux, no se adivina) y arranca
+  con `console=ttyS0`: la única forma de obtener evidencia serial real con
+  ISOs que no sacan consola al serial.
 
 ## Pruebas aisladas
 

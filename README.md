@@ -69,8 +69,8 @@ preference file at `~/.config/forge-media/idioma`. Precedence: `--lang` >
 ## Project status
 
 Milestone M4 (0.5.0): boot loaders, menus and ISO profiles on images and
-files. 0.6.0 is the forge-media rename (SD, USB and hard disks); no functional
-changes. M1–M3 remain available; `recortar` still produces plans without publishing to
+files. 0.6.0 is the forge-media rename (SD, USB and hard disks); 0.7.0 adds
+the multiboot flows `expandir`, `agregar` and `qemu`. M1–M3 remain available; `recortar` still produces plans without publishing to
 physical media. The inherited short help preserves the existing Spanish UI;
 M4 modes provide their own `--help`. Next: the QEMU matrix and verified writes.
 Legacy identifiers survive the rename on purpose and are stability contracts,
@@ -279,6 +279,32 @@ block only for the synthetic `forja-grub-demo-v1` profile (the exact
 `PROFILE_CONFIG` from `extras_iso.py`), with the ISO stored under `/iso` at boot.
 An unknown ISO is inventoried and returns 3. El Torito is not proof of Linux
 booting from a file. No distribution profiles are certified.
+
+## Multiboot flows (0.7.0)
+
+Three user-facing flows built on the M1–M4 machinery:
+
+- `expandir --origen ARCHIVO --salida ARCHIVO [--miembro NOMBRE]`: streaming
+  decompression of `.gz`/`.xz`/`.zip` images (magic-detected, never by
+  extension), temp + fsync + rename, refuses existing outputs, verifies the
+  magic of the result (ISO9660/MBR/GPT/uImage) and prints its SHA-256. A zip
+  with several bootable members requires `--miembro`. Exit 1 means
+  "decompressed but not a recognized bootable image" (the file is kept).
+- `agregar --imagen MEDIO --iso ORIGEN [--id ID] [--titulo T]`: the YUMi-style
+  flow. Copies the ISO (auto-decompressing compressed sources) to `/ISO/<id>.iso`
+  on the media's boot partition and registers an idempotent GRUB loopback
+  entry (`iso-scan/filename`), with the kernel auto-detected from the ISO and
+  overridable via `--linux/--initrd/--cmdline`. Requires root and the exact
+  authorization phrase; the entry block is marked with
+  `# forge-media:id=<id>` and re-running replaces it in place.
+- `qemu --imagen ARCHIVO [--como auto|cd|disco|kernel] [--segundos N]
+  [--marca REGEX]`: boots the image under QEMU and returns a verdict from the
+  captured serial console: 0 boot verified (marker seen), 1 demonstrated boot
+  failure, 3 no evidence within the deadline. `cd`/`disco` never write the
+  source (`-cdrom` / `snapshot=on`). `kernel` extracts the ISO's kernel and
+  initrd (the initrd is read from its own isolinux/syslinux config, not
+  guessed) and boots with `console=ttyS0`, which is the only way to get real
+  serial evidence from ISOs that do not put a console on the serial line.
 
 ## Isolated tests
 
