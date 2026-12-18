@@ -82,6 +82,8 @@ def argv_qemu(binario, ruta, como, memoria, uefi, ovmf, extra=(), anexos=''):
 
 def cmd_qemu(args):
     def work():
+        if not os.path.exists(args.imagen):
+            blocked('imagen_no_existe')
         common.sin_enlaces(args.imagen)
         st = os.lstat(args.imagen)
         if not stat.S_ISREG(st.st_mode):

@@ -89,6 +89,10 @@ class Qemu(unittest.TestCase):
         rc, texto = self._run(['qemu', '--imagen', self.iso, '--segundos', '10'])
         self.assertEqual(rc, 2)   # sin binario y sin dry-run
         self.assertIn('falta_qemu_system_x86_64', texto)
+        rc, texto = self._run(['qemu', '--imagen',
+                               os.path.join(self.td, 'no-existe.iso')])
+        self.assertEqual(rc, 2)   # ausencia es uso, no evidencia incompleta
+        self.assertIn('imagen_no_existe', texto)
 
     def test_snapshot_en_disco(self):
         rc, texto = self._run(['qemu', '--imagen', self.img, '--como', 'disco',
