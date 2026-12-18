@@ -150,6 +150,11 @@ def cmd_qemu(args):
             blocked('cd_requiere_iso9660')
         if como == 'disco' and not ('mbr' in tipos or 'gpt' in tipos):
             blocked('disco_requiere_mbr_o_gpt')
+        if como == 'kernel' and args.arch in ('aarch64', 'arm'):
+            # El modo kernel es -kernel/-append con consola serie x86; las ISO
+            # ARM traen kernel EFI stub. Compruébese antes que el firmware:
+            # es un error de argumento, no del equipo.
+            blocked('kernel_requiere_x86')
         binario = common.disponible('qemu-system-' + args.arch)
         uefi = args.uefi or args.arch in ('aarch64', 'arm')  # ARM no tiene BIOS
         carpeta = tempfile.mkdtemp(prefix='forge-qemu-')
@@ -165,8 +170,6 @@ def cmd_qemu(args):
             ovmf = (code, copia)
         extra, anexos = [], args.cmdline
         if como == 'kernel':
-            if args.arch in ('aarch64', 'arm'):
-                blocked('kernel_requiere_x86')
             fd = os.open(args.imagen, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             try:
                 linux, initrd, opciones = detectar_kernel(fd, st.st_size)
