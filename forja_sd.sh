@@ -4,7 +4,7 @@
 set -uo pipefail
 export LC_ALL=C
 
-VERSION="0.1.0"
+VERSION="0.2.0"
 SCRIPT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 LANGUI=es
 LANGUI_CLI=
@@ -88,7 +88,7 @@ resolver_lang(){
   case "$v" in
     es|en) LANGUI=$v;;
     '') LANGUI=es;;
-    *) err "$(tr_ cli.lang.bad 'idioma desconocido' lang "$v")"; exit 2;;
+    *) err "$(tr_ cli.lang.bad 'idioma desconocido: {lang} (válido: es|en)' lang "$v")"; exit 2;;
   esac
   export FORJA_LANG=$LANGUI
 }
@@ -111,8 +111,8 @@ uso(){
 
 es_modo(){
   case "$1" in
-    herramientas) return 0;;
-    analizar|superficie|checksum|clonar|fat32|imagen|ext4|medir|recortar|\
+    herramientas|analizar|superficie|checksum|clonar|fat32) return 0;;
+    imagen|ext4|medir|recortar|\
     disenar|formatear|importar|vbr|instalar|iso|editar|qemu|matriz|grabar)
       return 1;;
     *) return 2;;
@@ -123,7 +123,9 @@ despachar_extra(){
   local modo=$1; shift
   local _t
   if es_modo "$modo"; then
-    exec python3 "$SCRIPT_DIR/extras_analisis.py" "$modo" "$@"
+    local modulo=extras_analisis.py
+    case "$modo" in clonar|fat32) modulo=extras_rescate.py;; esac
+    exec python3 "$SCRIPT_DIR/$modulo" "$modo" "$@"
   else
     t _t cli.mode.pending 'modo {modo}: pendiente de hito (implementado: herramientas)' modo "$modo"
     err "$_t"
@@ -150,7 +152,8 @@ menu(){
     case "$g" in
       0) exit 0;;
       1) menu_diag;;
-      2|3|4|5|6|7)
+      2) menu_rescate;;
+      3|4|5|6|7)
         t _t1 menu.pending 'apartado disponible en un hito siguiente'
         aviso "$_t1";;
       *) t _t2 menu.group.bad 'grupo desconocido: {group}' group "$g"
@@ -183,12 +186,59 @@ menu_diag(){
         fi
         "${cmd[@]}" || return $?
         ;;
-      2|3|4) t _t menu.pending 'apartado disponible en un hito siguiente'
-             aviso "$_t";;
+      2) hoja analizar;;
+      3) hoja superficie;;
+      4) hoja checksum;;
       *) t _t menu.option.bad 'opción desconocida: {opt}' opt "$o"
          err "$_t";;
     esac
   done
+}
+
+menu_rescate(){
+  local o= _t=
+  while true; do
+    printf '=== %s ===\n  1) clonar\n  2) FAT32\n  0) %s\n' \
+      "$(tr_ menu.rescue 'Rescate')" "$(tr_ menu.back 'Volver')"
+    o=$(preguntar "$(tr_ menu.option 'Opción')" 0) || return 0
+    case "$o" in
+      0) return 0;;
+      1) hoja clonar;;
+      2) hoja fat32;;
+      *) t _t menu.option.bad 'opción desconocida: {opt}' opt "$o"; err "$_t";;
+    esac
+  done
+}
+
+hoja(){
+  local modo=$1 tipo= ruta= salida= mapa= ejecutar= modulo=extras_analisis.py
+  tipo=$(preguntar "$(tr_ m1.menu.target 'Destino: 1 imagen, 2 dispositivo, 0 cancelar')" 0) || return 0
+  case "$tipo" in 1) tipo=--imagen;; 2) tipo=--dispositivo;; *) return 0;; esac
+  ruta=$(preguntar "$(tr_ m1.menu.path 'Ruta explícita (vacío cancela)')" '') || return 0
+  [ -n "$ruta" ] || return 0
+  local -a args=("$modo" "$tipo" "$ruta")
+  case "$modo" in
+    clonar|fat32)
+      modulo=extras_rescate.py
+      salida=$(preguntar "$(tr_ m1.menu.output 'Salida nueva (vacío cancela)')" '') || return 0
+      [ -n "$salida" ] || return 0
+      args+=(--salida "$salida")
+      if [ "$modo" = clonar ]; then
+        mapa=$(preguntar "$(tr_ m1.menu.map 'Mapa persistente (vacío cancela)')" '') || return 0
+        [ -n "$mapa" ] || return 0
+        args+=(--mapa "$mapa")
+      fi;;
+  esac
+  printf 'CLI: ./forja_sd.sh --tipo %q ' "$modo"
+  printf '%q ' "${args[@]:1}"
+  printf '\n'
+  if [ "$DRYRUN" -eq 1 ]; then args+=(--dry-run)
+  else
+    ejecutar=$(preguntar "$(tr_ m1.menu.execute 'Ejecutar: 1; por defecto solo plan')" 0) || return 0
+    [ "$ejecutar" = 1 ] || args+=(--dry-run)
+  fi
+  [ "$JSON" -eq 1 ] && args+=(--json)
+  python3 "$SCRIPT_DIR/$modulo" "${args[@]}"
 }
 
 preguntar(){

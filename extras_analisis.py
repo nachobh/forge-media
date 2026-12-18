@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""forja-sd · análisis: inventario de herramientas, analizar, superficie,
-checksum (M0: solo `herramientas`)."""
+# checksum (M1 engines live in extras_inspeccion).
+"""forja-sd · inventario de herramientas y despacho del análisis RO."""
 import argparse
 import json
 import os
@@ -85,8 +85,12 @@ def herramientas(args):
 
 
 def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] in ('analizar', 'superficie', 'checksum'):
+        from extras_inspeccion import main as inspeccionar
+        return inspeccionar(argv)
     p = argparse.ArgumentParser(prog="extras_analisis.py")
-    sub = p.add_subparsers(dest="modo", required=True)
+    sub = p.add_subparsers(dest="modo")
     h = sub.add_parser("herramientas")
     h.add_argument("--json", action="store_true")
     h.add_argument("--dry-run", action="store_true")

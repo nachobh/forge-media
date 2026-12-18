@@ -6,6 +6,9 @@ import stat
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest import mock
+import extras_comun as common
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -46,17 +49,19 @@ class Destino(unittest.TestCase):
                 resolver_destino(imagen=td)  # un directorio
 
     def test_dispositivo_debe_ser_bloque(self):
+        with mock.patch('extras_seguridad.os.path.islink', return_value=False), mock.patch('extras_seguridad.os.stat', return_value=SimpleNamespace(st_mode=stat.S_IFCHR)):
+            with self.assertRaises(Bloqueo):
+                resolver_destino(dispositivo='/dev/forja-fixture')
+        with mock.patch('extras_seguridad.os.path.islink', return_value=False), mock.patch('extras_seguridad.os.stat', side_effect=FileNotFoundError):
+            with self.assertRaises(Bloqueo):
+                resolver_destino(dispositivo='/dev/forja-missing')
         with self.assertRaises(Bloqueo):
-            resolver_destino(dispositivo="/dev/null")  # carácter
-        with self.assertRaises(Bloqueo):
-            resolver_destino(dispositivo="/dev/no-existe-xyz")
-        with self.assertRaises(Bloqueo):
-            resolver_destino(dispositivo="sda")  # sin prefijo /dev/
+            resolver_destino(dispositivo='forja-fixture')
 
-    @unittest.skipUnless(os.path.exists("/dev/loop0"), "sin /dev/loop0")
     def test_dispositivo_bloque_ok(self):
-        tipo, ruta = resolver_destino(dispositivo="/dev/loop0")
-        self.assertEqual(tipo, "dispositivo")
+        with mock.patch('extras_seguridad.os.path.islink', return_value=False), mock.patch('extras_seguridad.os.stat', return_value=SimpleNamespace(st_mode=stat.S_IFBLK)):
+            tipo, ruta = resolver_destino(dispositivo='/dev/forja-fixture')
+        self.assertEqual(tipo, 'dispositivo')
 
 
 class Frase(unittest.TestCase):
@@ -78,10 +83,51 @@ class Ocupacion(unittest.TestCase):
 
     def test_ruta_montada_ocupada(self):
         # /dev/sda2 aparece como fuente de la raíz
-        self.assertTrue(dispositivo_ocupado("/dev/sda2", self.MOUNTINFO))
+        with mock.patch('extras_seguridad.os.stat', side_effect=FileNotFoundError):
+            self.assertTrue(dispositivo_ocupado('/dev/sda2', self.MOUNTINFO))
 
     def test_no_montada_libre(self):
-        self.assertFalse(dispositivo_ocupado("/dev/sdz9", self.MOUNTINFO))
+        with mock.patch('extras_seguridad.os.stat', side_effect=FileNotFoundError):
+            self.assertFalse(dispositivo_ocupado('/dev/sdz9', self.MOUNTINFO))
+
+    def test_major_minor_tercer_campo(self):
+        st = SimpleNamespace(st_rdev=os.makedev(8, 2))
+        with mock.patch('extras_seguridad.os.stat', return_value=st):
+            self.assertTrue(dispositivo_ocupado('/dev/forja-alias', self.MOUNTINFO))
+
+
+class SeguridadM1(unittest.TestCase):
+    def test_bloque_exige_tty_y_frase_y_detecta_cambio(self):
+        import io
+        class TTY(io.StringIO):
+            def isatty(self):
+                return True
+        st = SimpleNamespace(st_mode=stat.S_IFBLK, st_dev=7, st_ino=10,
+                             st_rdev=os.makedev(7, 42), st_size=0, st_mtime_ns=1)
+        args = SimpleNamespace(imagen=None, dispositivo='/dev/forja-fixture',
+                               sector=512, modo='checksum', dry_run=False)
+        with mock.patch.object(common, 'sin_enlaces'), mock.patch.object(common, 'resolver_destino', return_value=('dispositivo', args.dispositivo)), mock.patch.object(common.os, 'stat', return_value=st), mock.patch.object(common, 'bloque_meta', return_value=(67108864, 512)), mock.patch.object(common, 'huella_bloque', return_value=[67108864, 512, ['diskseq', '42']]), mock.patch.object(sys, 'stderr', TTY()):
+            with mock.patch.object(sys, 'stdin', io.StringIO('CHECKSUM forja-fixture 67108864\n')):
+                with self.assertRaisesRegex(Bloqueo, 'tty_required'):
+                    common.destino(args)
+            with mock.patch.object(sys, 'stdin', TTY('yes\n')):
+                with self.assertRaisesRegex(Bloqueo, 'confirmation'):
+                    common.destino(args)
+            with mock.patch.object(sys, 'stdin', TTY('CHECKSUM forja-fixture 67108864\n')):
+                self.assertEqual(common.destino(args)[1], 67108864)
+            with mock.patch.object(common, 'huella_bloque', return_value=[67108864, 512, ['diskseq', '43']]), mock.patch.object(common.os, 'open', side_effect=AssertionError('must not open changed medium')):
+                with self.assertRaisesRegex(Bloqueo, 'block_changed'):
+                    with common.abrir(args):
+                        pass
+
+    def test_enlace_en_directorio_rechazado(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / 'real').mkdir()
+            (root / 'real/image').write_bytes(b'data')
+            (root / 'alias').symlink_to(root / 'real', target_is_directory=True)
+            with self.assertRaisesRegex(Bloqueo, 'symlink'):
+                common.sin_enlaces(str(root / 'alias/image'))
 
 
 if __name__ == "__main__":

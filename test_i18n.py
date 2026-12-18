@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Tests del i18n de forja-sd: paridad, respaldo duro y selector por flags."""
+import ast
 import json
 import os
 import re
@@ -48,10 +49,21 @@ class Catalogos(unittest.TestCase):
     def test_literales_bash_coinciden(self):
         es = json.loads((AQUI / "i18n" / "es.json").read_text(encoding="utf-8"))
         texto = (AQUI / "forja_sd.sh").read_text(encoding="utf-8")
-        for m in re.finditer(r"^\s*t \w+ ([a-z][a-z0-9_.]*) '([^']*)'",
-                             texto, re.M):
-            if m.group(1) in es:
-                self.assertEqual(m.group(2), es[m.group(1)], m.group(1))
+        texto = '\n'.join(line for line in texto.splitlines() if not line.lstrip().startswith('#'))
+        for m in re.finditer(r"\b(?:t\s+\w+|tr_)\s+([a-z][a-z0-9_.]*)\s+'([^']*)'", texto):
+            self.assertIn(m.group(1), es)
+            self.assertEqual(m.group(2), es[m.group(1)], m.group(1))
+
+    def test_literales_python_coinciden(self):
+        es = json.loads((AQUI / 'i18n' / 'es.json').read_text(encoding='utf-8'))
+        for path in AQUI.glob('extras_*.py'):
+            tree = ast.parse(path.read_text(encoding='utf-8'))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 't':
+                    self.assertGreaterEqual(len(node.args), 2, str(path))
+                    key, literal = (ast.literal_eval(a) for a in node.args[:2])
+                    self.assertIn(key, es, '%s:%s' % (path, node.lineno))
+                    self.assertEqual(literal, es[key], '%s:%s' % (path, node.lineno))
 
 
 class Respaldo(unittest.TestCase):

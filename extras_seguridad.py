@@ -52,7 +52,7 @@ def dispositivo_ocupado(dispositivo, mountinfo_texto):
     mm = None
     try:
         st = os.stat(dispositivo)
-        mm = "%d:%d" % (stat.S_MAJOR(st.st_rdev), stat.S_MINOR(st.st_rdev))
+        mm = "%d:%d" % (os.major(st.st_rdev), os.minor(st.st_rdev))
     except OSError:
         pass
     base = os.path.basename(dispositivo)
@@ -62,7 +62,7 @@ def dispositivo_ocupado(dispositivo, mountinfo_texto):
             continue
         # campos[0]: «id mayor:menor raiz montaje opciones…»
         partes = campos[0].split()
-        if mm and len(partes) >= 2 and partes[1] == mm:
+        if mm and len(partes) >= 3 and partes[2] == mm:
             return True
         # campos[1]: «tipo fuente superopciones» — la fuente es el 2.º token
         tras = campos[1].split()
