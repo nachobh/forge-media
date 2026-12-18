@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Tests del i18n de forja-sd: paridad, respaldo duro y selector por flags."""
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+AQUI = Path(__file__).resolve().parent
+FORJA = str(AQUI / "forja_sd.sh")
+sys.path.insert(0, str(AQUI))
+import i18n  # noqa: E402
+
+
+def env_base(td, **extra):
+    env = dict(os.environ,
+               XDG_CONFIG_HOME=str(Path(td) / "config"),
+               XDG_STATE_HOME=str(Path(td) / "state"))
+    env.pop("FORJA_LANG", None)
+    env.pop("FORJA_I18N_DIR", None)
+    env.update(extra)
+    return env
+
+
+class Catalogos(unittest.TestCase):
+    def test_comprobar(self):
+        r = subprocess.run([sys.executable, str(AQUI / "i18n.py"),
+                            "--comprobar"], capture_output=True, text=True,
+                           check=False)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_paridad(self):
+        es = json.loads((AQUI / "i18n" / "es.json").read_text(encoding="utf-8"))
+        en = json.loads((AQUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(es), set(en))
+        for k, v in es.items():
+            self.assertRegex(k, r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
+            self.assertTrue(v.strip())
+            self.assertEqual(
+                sorted(re.findall(r"(?<!\{)\{([a-z][a-z0-9_]*)\}(?!\})", v)),
+                sorted(re.findall(r"(?<!\{)\{([a-z][a-z0-9_]*)\}(?!\})",
+                                  en[k])), k)
+
+    def test_literales_bash_coinciden(self):
+        es = json.loads((AQUI / "i18n" / "es.json").read_text(encoding="utf-8"))
+        texto = (AQUI / "forja_sd.sh").read_text(encoding="utf-8")
+        for m in re.finditer(r"^\s*t \w+ ([a-z][a-z0-9_.]*) '([^']*)'",
+                             texto, re.M):
+            if m.group(1) in es:
+                self.assertEqual(m.group(2), es[m.group(1)], m.group(1))
+
+
+class Respaldo(unittest.TestCase):
+    def setUp(self):
+        i18n._CACHE.clear()
+        i18n._AVISO.clear()
+
+    def tearDown(self):
+        i18n._CACHE.clear()
+        os.environ.pop("FORJA_LANG", None)
+        os.environ.pop("FORJA_I18N_DIR", None)
+
+    def test_sin_catalogo_literal(self):
+        with tempfile.TemporaryDirectory() as td:
+            os.environ["FORJA_I18N_DIR"] = td
+            os.environ["FORJA_LANG"] = "en"
+            self.assertEqual(i18n.t("menu.title", "Forja SD"), "Forja SD")
+
+    def test_bash_catalogo_roto_sigue_es(self):
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td) / "i18n"
+            d.mkdir()
+            (d / "es.json").write_text("{ roto", encoding="utf-8")
+            env = env_base(td, FORJA_I18N_DIR=str(d))
+            r = subprocess.run(["bash", FORJA], input="0\n",
+                               capture_output=True, text=True, env=env,
+                               timeout=60, check=False)
+            self.assertIn("=== Forja SD", r.stdout + r.stderr)
+
+
+class Idioma(unittest.TestCase):
+    def test_default_es(self):
+        with tempfile.TemporaryDirectory() as td:
+            r = subprocess.run(["bash", FORJA], input="0\n",
+                               capture_output=True, text=True,
+                               env=env_base(td), timeout=60, check=False)
+            self.assertIn("Salir", r.stdout)
+
+    def test_lang_en(self):
+        with tempfile.TemporaryDirectory() as td:
+            r = subprocess.run(["bash", FORJA, "--lang", "en"], input="0\n",
+                               capture_output=True, text=True,
+                               env=env_base(td), timeout=60, check=False)
+            self.assertIn("Exit", r.stdout)
+            self.assertNotIn("Salir", r.stdout)
+
+    def test_entorno_forja_lang(self):
+        with tempfile.TemporaryDirectory() as td:
+            r = subprocess.run(["bash", FORJA], input="0\n",
+                               capture_output=True, text=True,
+                               env=env_base(td, FORJA_LANG="en"),
+                               timeout=60, check=False)
+            self.assertIn("Diagnostics", r.stdout)
+
+    def test_precedencia_flag_sobre_entorno(self):
+        with tempfile.TemporaryDirectory() as td:
+            r = subprocess.run(["bash", FORJA, "--lang", "es"], input="0\n",
+                               capture_output=True, text=True,
+                               env=env_base(td, FORJA_LANG="en"),
+                               timeout=60, check=False)
+            self.assertIn("Salir", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

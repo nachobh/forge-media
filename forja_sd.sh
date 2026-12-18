@@ -1,0 +1,237 @@
+#!/usr/bin/env bash
+# forja-sd — forjador de tarjetas SD/USB multiboot (diagnóstico, rescate,
+# capacidad real, particiones, arranque, prueba QEMU y grabado).
+set -uo pipefail
+export LC_ALL=C
+
+VERSION="0.1.0"
+SCRIPT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
+LANGUI=es
+LANGUI_CLI=
+UI=texto
+JSON=0
+
+# ------------------------------------------------------------------ i18n
+# Catálogos i18n/{es,en}.json leídos por i18n.py (una sola pasada por
+# proceso). El español es el respaldo duro: cada t() lleva su literal ES.
+# Precedencia: --lang > FORJA_LANG > preferencia > es.
+declare -A I18N_TXT=()
+I18N_CARGADO=0
+IDIOMA_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/forja-sd/idioma"
+
+info(){ printf '[i] %s\n' "$*"; }
+ok(){ printf '[+] %s\n' "$*"; }
+aviso(){ printf '[!] %s\n' "$*" >&2; }
+err(){ printf '[-] %s\n' "$*" >&2; }
+
+i18n_cargar(){
+  [ "$I18N_CARGADO" -eq 1 ] && return 0
+  I18N_CARGADO=1
+  local sep=$'\037' marca rec resto lang clave txt
+  marca="OK${sep}dump${sep}hecho"
+  while IFS= read -r -d '' rec; do
+    [ "$rec" = "$marca" ] && continue
+    lang=${rec%%"$sep"*}
+    resto=${rec#*"$sep"}
+    clave=${resto%%"$sep"*}
+    txt=${resto#*"$sep"}
+    case "$lang" in
+      es|en) I18N_TXT["$lang.$clave"]=$txt;;
+    esac
+  done < <(python3 "$SCRIPT_DIR/i18n.py" --dump 2>/dev/null)
+}
+
+# t VARIABLE clave 'respaldo ES' [campo valor ...] — sin subshell
+t(){
+  local _v=$1 _k=$2 _r=$3
+  shift 3
+  i18n_cargar
+  local _tpl="${I18N_TXT[$LANGUI.$_k]-${I18N_TXT[es.$_k]-$_r}}"
+  local _out= _resto _pre _nombre _val _i _encontrado _n
+  while [ -n "$_tpl" ]; do
+    if [ "${_tpl:0:2}" = '{{' ]; then _out+='{'; _tpl=${_tpl:2}
+    elif [ "${_tpl:0:2}" = '}}' ]; then _out+='}'; _tpl=${_tpl:2}
+    elif [[ "$_tpl" == \{* && "$_tpl" == *\}* ]]; then
+      _resto=${_tpl#\{}
+      _nombre=${_resto%%\}*}
+      _encontrado=0
+      if [[ "$_nombre" =~ ^[a-z][a-z0-9_]*$ ]] && [ "$#" -gt 0 ]; then
+        _i=1
+        while [ "$_i" -lt "$#" ]; do
+          if [ "${!_i}" = "$_nombre" ]; then
+            _n=$((_i+1)); _val=${!_n}; _encontrado=1; break
+          fi
+          _i=$((_i+2))
+        done
+      fi
+      if [ "$_encontrado" -eq 1 ]; then
+        _out+="$_val"; _tpl=${_resto#*\}}
+      else
+        _out+='{'; _tpl=${_tpl:1}
+      fi
+    elif [[ "$_tpl" == *\{* ]]; then
+      _pre=${_tpl%%\{*}; _out+="$_pre"; _tpl=${_tpl:${#_pre}}
+    else
+      _out+="$_tpl"; _tpl=
+    fi
+  done
+  printf -v "$_v" '%s' "$_out"
+}
+
+tr_(){ local _x; t _x "$@"; printf '%s' "$_x"; }
+
+resolver_lang(){
+  local v=$LANGUI_CLI
+  [ -n "$v" ] || v=${FORJA_LANG:-}
+  [ -n "$v" ] || { [ -f "$IDIOMA_FILE" ] && [ ! -L "$IDIOMA_FILE" ] && \
+    v=$(head -n1 -- "$IDIOMA_FILE" 2>/dev/null); } || v=
+  case "$v" in
+    es|en) LANGUI=$v;;
+    '') LANGUI=es;;
+    *) err "$(tr_ cli.lang.bad 'idioma desconocido' lang "$v")"; exit 2;;
+  esac
+  export FORJA_LANG=$LANGUI
+}
+
+uso(){
+  local _t
+  t _t cli.usage.title 'Uso: forja_sd.sh [--lang es|en] [--ui texto|whiptail|dialog|zenity|kdialog] [--json] [--dry-run] [--tipo MODO ...]'
+  printf '%s\n\n' "$_t"
+  t _t cli.usage.modes 'Modos (--tipo):'
+  printf '%s\n' "$_t"
+  t _t cli.usage.herramientas '  herramientas  inventario de binarios, paquetes y degradaciones'
+  printf '%s\n' "$_t"
+  t _t cli.usage.pend '  (analizar, superficie, checksum, clonar, medir, disenar, instalar, qemu, grabar: hitos siguientes)'
+  printf '%s\n' "$_t"
+  t _t cli.usage.rc 'Códigos: 0 objetivo verificado · 1 negativo demostrado · 2 uso/bloqueo · 3 inconcluyente'
+  printf '%s\n' "$_t"
+  t _t cli.usage.lang 'Idioma: --lang > FORJA_LANG > preferencia (~/.config/forja-sd/idioma) > es'
+  printf '%s\n' "$_t"
+}
+
+es_modo(){
+  case "$1" in
+    herramientas) return 0;;
+    analizar|superficie|checksum|clonar|fat32|imagen|ext4|medir|recortar|\
+    disenar|formatear|importar|vbr|instalar|iso|editar|qemu|matriz|grabar)
+      return 1;;
+    *) return 2;;
+  esac
+}
+
+despachar_extra(){
+  local modo=$1; shift
+  local _t
+  if es_modo "$modo"; then
+    exec python3 "$SCRIPT_DIR/extras_analisis.py" "$modo" "$@"
+  else
+    t _t cli.mode.pending 'modo {modo}: pendiente de hito (implementado: herramientas)' modo "$modo"
+    err "$_t"
+    return 2
+  fi
+}
+
+menu(){
+  local _titulo _t1 _t2 _t3 _t4 _t5 _t6 _t7 _t0 _tg g
+  t _titulo menu.title 'Forja SD — forjador de medios multiboot'
+  t _t1 menu.diag 'Diagnóstico'
+  t _t2 menu.rescue 'Rescate'
+  t _t3 menu.capacity 'Capacidad'
+  t _t4 menu.parts 'Particiones'
+  t _t5 menu.boot 'Arranque'
+  t _t6 menu.test 'Probar (QEMU)'
+  t _t7 menu.write 'Grabar'
+  t _t0 menu.exit 'Salir'
+  t _tg menu.group 'Grupo'
+  while true; do
+    printf '=== %s ===\n  1) %s\n  2) %s\n  3) %s\n  4) %s\n  5) %s\n  6) %s\n  7) %s\n  0) %s\n' \
+      "$_titulo" "$_t1" "$_t2" "$_t3" "$_t4" "$_t5" "$_t6" "$_t7" "$_t0"
+    g=$(preguntar "$_tg" 0) || g=0
+    case "$g" in
+      0) exit 0;;
+      1) menu_diag;;
+      2|3|4|5|6|7)
+        t _t1 menu.pending 'apartado disponible en un hito siguiente'
+        aviso "$_t1";;
+      *) t _t2 menu.group.bad 'grupo desconocido: {group}' group "$g"
+         err "$_t2";;
+    esac
+  done
+}
+
+menu_diag(){
+  local _t _g o
+  t _t menu.diag.title 'Diagnóstico'
+  while true; do
+    printf '=== %s ===\n  1) %s\n  2) %s\n  3) %s\n  4) %s\n  0) %s\n' \
+      "$_t" \
+      "$(tr_ menu.diag.tools 'herramientas (binarios disponibles)')" \
+      "$(tr_ menu.diag.analyze 'analizar medio')" \
+      "$(tr_ menu.diag.surface 'test de superficie')" \
+      "$(tr_ menu.diag.checksum 'checksum')" \
+      "$(tr_ menu.back 'Volver')"
+    o=$(preguntar "$(tr_ menu.option 'Opción')" 0) || o=0
+    case "$o" in
+      0) return 0;;
+      1)
+        local -a cmd=(python3 "$SCRIPT_DIR/extras_analisis.py" herramientas)
+        [ "$JSON" -eq 1 ] && cmd+=(--json)
+        if [ "$DRYRUN" -eq 1 ]; then
+          t _t cli.plan.tools 'listar binarios, paquetes y degradaciones (sin ejecutar nada)'
+          printf 'Plan: %s\n' "$_t"
+          return 0
+        fi
+        "${cmd[@]}" || return $?
+        ;;
+      2|3|4) t _t menu.pending 'apartado disponible en un hito siguiente'
+             aviso "$_t";;
+      *) t _t menu.option.bad 'opción desconocida: {opt}' opt "$o"
+         err "$_t";;
+    esac
+  done
+}
+
+preguntar(){
+  # el prompt va SIEMPRE por stderr (read -p solo lo imprime con tty; con
+  # stdin pipeado o hacia diálogos hay que emitirlo a mano)
+  printf '%s [%s]: ' "$1" "${2:-}" >&2
+  local r
+  read -r r || { printf '%s' "${2:-}"; return 141; }
+  printf '%s' "${r:-${2:-}}"
+}
+
+DRYRUN=0
+main(){
+  local -a args=()
+  local modo= i
+  local -a in=("$@")
+  for ((i=0; i<${#in[@]}; i++)); do
+    case "${in[$i]}" in
+      --lang) if [ $((i+1)) -lt ${#in[@]} ]; then LANGUI_CLI=${in[$((i+1))]}; i=$((i+1)); else err "--lang sin valor"; exit 2; fi;;
+      --ui) if [ $((i+1)) -lt ${#in[@]} ]; then UI=${in[$((i+1))]}; i=$((i+1)); else err "--ui sin valor"; exit 2; fi;;
+      --json) JSON=1;;
+      --dry-run) DRYRUN=1;;
+      --version) printf 'forja-sd %s\n' "$VERSION"; exit 0;;
+      --help|-h) resolver_lang; uso; exit 0;;
+      --tipo) if [ $((i+1)) -lt ${#in[@]} ]; then modo=${in[$((i+1))]}; i=$((i+1)); else err "--tipo sin valor"; exit 2; fi;;
+      *) args+=("${in[$i]}");;
+    esac
+  done
+  resolver_lang
+  if [ "$UI" != texto ]; then
+    local _t
+    t _t cli.ui.fallback 'la interfaz gráfica «{ui}» llega en un hito siguiente; sigo en texto' ui "$UI"
+    aviso "$_t"
+    UI=texto
+  fi
+  if [ -n "$modo" ]; then
+    local -a banderas=()
+    [ "$JSON" -eq 1 ] && banderas+=(--json)
+    [ "$DRYRUN" -eq 1 ] && banderas+=(--dry-run)
+    despachar_extra "$modo" ${banderas[@]+"${banderas[@]}"} "${args[@]+"${args[@]}"}"
+    exit $?
+  fi
+  menu
+}
+
+main "$@"
