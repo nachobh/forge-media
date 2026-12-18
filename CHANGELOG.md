@@ -6,6 +6,40 @@ el proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [0.4.0] - 2026-12-18
+
+### Añadido
+- M3: `disenar`, `formatear`, `imagen`, alias `importar` y `vbr`; menú
+  Particiones con planes por defecto y guías ES/EN. Ayuda breve y menú raíz
+  españoles conservados byte a byte frente a 0.3.0.
+- Exportación sfdisk DOS/GPT, EBR con lógicas desde 5, solapes concretos,
+  contención y límites, CRC de ambas cabeceras/arrays GPT y reservas;
+  inspección híbrida con espejos y divergencias. Geometría lógica 512/4096,
+  sector físico explícito para imágenes o leído por sysfs para bloques.
+- Formateo FAT32, EXT2/EXT4 en copia privada acotada; mkfs.fat con ocultos
+  coherentes o mkfs.ext4 (`-t ext2`), fsck RO, blkid y validación nativa.
+  Reinserción por FD estable y SHA-256 del rango, prefijo exterior y sufijo.
+- Extracción dd con tamaño/hash, importación por partición raw o por tabla
+  origen (LBA 63 o alineada a MiB), rechazo de desbordamiento y BPB incompatible.
+  Las fuentes menores conservan la cola existente del destino. Reubicación FAT
+  optativa con `--ajustar-bpb --preimagen`: solo ocultos, sin modificar origen.
+- VBR FAT con preimagen SHA-256 obligatoria, BPB/salto/firma válidos,
+  diff acotado a OEM/totales/ocultos y copia FAT32 coherente. Perfiles
+  win311/win95 cambian OEM; no inventan salto ni instalan código DOS.
+- Consentimiento TTY y VACIO/RESPALDO en destructivos, autorización separada
+  de origen/destino; mutaciones solo sobre imágenes regulares sin enlaces,
+  hardlinks ni loops asociados. Sin escrituras M3 a metal.
+- Tests unitarios aislados y dobles mkfs/blkid/TTY; banco opt-in con loops
+  nuevos en namespace privado, DOS/GPT reales de 64 MiB, FAT32+EXT2 ampliado,
+  reducción/ampliación ext4 con UUID/arranque conservados y centinela exterior.
+- Nueve mensajes bilingües con respaldos ES idénticos y humo EN de modos/menú.
+
+### Límites
+- Híbridos solo se inspeccionan: no se emite un script que pierda sus espejos.
+  Creación híbrida y publicación en metal siguen fuera del alcance seguro.
+- La reinserción no es atómica ante pérdida de energía; no promete rollback.
+  El redimensionado ext4 se verifica en banco, no añade un modo CLI de resize.
+
 ## [0.3.0] - 2026-12-18
 
 ### Añadido

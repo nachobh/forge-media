@@ -4,7 +4,7 @@
 set -uo pipefail
 export LC_ALL=C
 
-VERSION="0.3.0"
+VERSION="0.4.0"
 SCRIPT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 LANGUI=es
 LANGUI_CLI=
@@ -111,9 +111,8 @@ uso(){
 
 es_modo(){
   case "$1" in
-    herramientas|analizar|superficie|checksum|clonar|fat32|medir|recortar) return 0;;
-    imagen|ext4|\
-    disenar|formatear|importar|vbr|instalar|iso|editar|qemu|matriz|grabar)
+    herramientas|analizar|superficie|checksum|clonar|fat32|medir|recortar|disenar|formatear|imagen|importar|vbr) return 0;;
+    ext4|instalar|iso|editar|qemu|matriz|grabar)
       return 1;;
     *) return 2;;
   esac
@@ -127,6 +126,7 @@ despachar_extra(){
     case "$modo" in
       clonar|fat32) modulo=extras_rescate.py;;
       medir|recortar) modulo=extras_capacidad.py;;
+      disenar|formatear|imagen|importar|vbr) modulo=extras_particiones.py;;
     esac
     exec python3 "$SCRIPT_DIR/$modulo" "$modo" "$@"
   else
@@ -157,7 +157,8 @@ menu(){
       1) menu_diag;;
       2) menu_rescate;;
       3) menu_capacidad;;
-      4|5|6|7)
+      4) menu_particiones;;
+      5|6|7)
         t _t1 menu.pending 'apartado disponible en un hito siguiente'
         aviso "$_t1";;
       *) t _t2 menu.group.bad 'grupo desconocido: {group}' group "$g"
@@ -231,8 +232,28 @@ menu_capacidad(){
   done
 }
 
+menu_particiones(){
+  local o= _t=
+  while true; do
+    printf '=== %s ===\n  1) %s\n  2) %s\n  3) %s\n  4) VBR\n  0) %s\n' \
+      "$(tr_ menu.parts 'Particiones')" \
+      "$(tr_ m3.menu.design 'diseñar (leer tabla)')" \
+      "$(tr_ m3.menu.format 'formatear partición')" \
+      "$(tr_ m3.menu.import 'importar partición')" "$(tr_ menu.back 'Volver')"
+    o=$(preguntar "$(tr_ menu.option 'Opción')" 0) || return 0
+    case "$o" in
+      0) return 0;;
+      1) hoja disenar;;
+      2) hoja formatear;;
+      3) hoja importar;;
+      4) hoja vbr;;
+      *) t _t menu.option.bad 'opción desconocida: {opt}' opt "$o"; err "$_t";;
+    esac
+  done
+}
+
 hoja(){
-  local modo=$1 tipo= ruta= salida= mapa= ejecutar= modulo=extras_analisis.py informe= margen=
+  local modo=$1 tipo= ruta= salida= mapa= ejecutar= modulo=extras_analisis.py informe= margen= particion= formato=
   if [ "$modo" = medir ]; then
     tipo=$(preguntar "$(tr_ capacity.method 'Medir: 1 bloque destructivo, 2 volumen montado, 0 cancelar')" 0) || return 0
     case "$tipo" in 1) tipo=--dispositivo;; 2) tipo=--volumen;; *) return 0;; esac
@@ -244,6 +265,21 @@ hoja(){
   [ -n "$ruta" ] || return 0
   local -a args=("$modo" "$tipo" "$ruta")
   case "$modo" in
+    disenar) modulo=extras_particiones.py;;
+    formatear|importar|vbr)
+      modulo=extras_particiones.py
+      particion=$(preguntar "$(tr_ m3.menu.partition 'Número de partición (vacío cancela)')" '') || return 0
+      [ -n "$particion" ] || return 0
+      args+=(--particion "$particion")
+      case "$modo" in
+        formatear)
+          formato=$(preguntar "$(tr_ m3.menu.format_type 'Formato: fat32, ext2 o ext4')" ext4) || return 0
+          args+=(--formato "$formato");;
+        importar)
+          salida=$(preguntar "$(tr_ m1.menu.path 'Ruta explícita (vacío cancela)')" '') || return 0
+          [ -n "$salida" ] || return 0
+          args+=("$salida");;
+      esac;;
     medir) modulo=extras_capacidad.py;;
     recortar)
       modulo=extras_capacidad.py

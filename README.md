@@ -68,11 +68,11 @@ preferencia > es. Para colaborar con traducciones: localiza la clave en
 
 ## Estado del proyecto
 
-Hito M2: `medir` y `recortar` en Capacidad, además del diagnóstico y rescate
-M1. El recorte solo produce planes; no escribe tablas ni publica en metal.
+Hito M3 (0.4.0): tablas, formatos, imágenes de partición y VBR FAT.
+Se conservan M1/M2; `recortar` sigue produciendo planes, sin publicar en metal.
 La ayuda breve heredada se conserva para mantener la interfaz ES existente;
-los argumentos nuevos se documentan abajo. Siguientes hitos: particiones,
-cargadores, QEMU y grabado.
+los argumentos nuevos se documentan abajo. Siguientes hitos: cargadores,
+QEMU y grabado.
 
 ## Análisis y rescate (M1)
 
@@ -168,6 +168,61 @@ JSON estable `schema: 1`: `verdict` (`healthy`, `counterfeit`, `inconclusive`),
 Un plan válido devuelve 0, no certifica ejecución. `--json --dry-run` emite JSON
 sin prefijo textual; sin JSON el plan se traduce.
 
+## Tablas, formatos e imágenes (M3)
+
+```bash
+./forja_sd.sh --tipo disenar --imagen trabajo.img
+./forja_sd.sh --tipo disenar --imagen trabajo.img --json
+./forja_sd.sh --tipo disenar --imagen disco-4kn.img --sector 4096 --json
+./forja_sd.sh --tipo formatear --imagen trabajo.img --particion 1 --formato fat32 --dry-run
+./forja_sd.sh --tipo formatear --imagen trabajo.img --desde 1048576 --bytes 67108864 --formato ext4
+./forja_sd.sh --tipo imagen --imagen trabajo.img --extraer 1 --salida particion.img
+./forja_sd.sh --tipo imagen --imagen trabajo.img --importar 1 particion.img
+./forja_sd.sh --tipo imagen --imagen trabajo.img --importar 1 origen.img --origen-particion 2
+./forja_sd.sh --tipo vbr leer --imagen trabajo.img --particion 1 --json
+./forja_sd.sh --tipo vbr leer --imagen trabajo.img --particion 1 --salida vbr.bin
+./forja_sd.sh --tipo vbr escribir --imagen trabajo.img --particion 1 --preimagen SHA256_VBR --ocultos 63 --totales 32768 --perfil win311
+```
+
+Particiones del menú ofrece diseñar, formatear, importar y lectura VBR; propone
+plan por defecto. Toda lectura M3 de contenido exige frase en TTY; formatear,
+importar y VBR escrito añaden VACIO/RESPALDO. La frase de formateo es exactamente
+`FORMATEAR nombre bytes` (tamaño completo de la imagen). No hay bypass por JSON,
+pipes ni root. Origen y destino de importación se autorizan por separado.
+
+`disenar` lee DOS con EBR/lógicas numeradas desde 5, GPT con ambas cabeceras/arrays
+y CRC, o híbrido con comparación de espejos. Emite guion sfdisk declarativo para
+DOS/GPT válidos; JSON `schema: 1` incluye rangos concretos de solapes y culpables.
+Tabla inconsistente → 1; I/O/lectura corta → 3. No aplica tablas. Híbridos son
+experimentales y solo de inspección: no se emite un guion que pierda sus espejos.
+Para imágenes el sector físico es desconocido (`null`); `--sector-fisico 4096`
+puede declarar geometría 512e, sin cambiar la unidad LBA lógica. Para bloque
+explícito, `disenar --dispositivo RUTA` usa geometría sysfs y la barrera M1.
+
+Las mutaciones M3 solo admiten imágenes regulares sin enlaces ni hardlinks y no
+asociadas a loops. Nunca mkfs/importación/parche VBR sobre metal. Se prepara el
+rango en copia privada 0700, se ejecutan mkfs.fat o mkfs.ext4 (`-t ext2` para EXT2),
+fsck en lectura y blkid; se reinsertan bytes por descriptor fijado. SHA-256 antes
+y después protege prefijo exterior (tabla) y sufijo, y verifica el rango escrito.
+Una interrupción durante reinserción no promete rollback ni atomicidad eléctrica:
+conserva siempre respaldo externo. FAT32 necesita tamaño suficiente para FAT32
+real, no solo etiqueta BPB; los sectores ocultos deben concordar con el inicio.
+
+La extracción usa dd acotado y comprueba tamaño/hash. La importación rechaza
+fuentes mayores que la partición; si es menor conserva la cola de la partición.
+`--origen-particion N` obtiene inicio y longitud de la tabla origen, tanto LBA 63
+como alineación 1 MiB: jamás supone `skip=63`. FAT con BPB/ocultos incompatibles
+se bloquea. Para reubicar de LBA 63 a 2048, añadir explícitamente `--ajustar-bpb
+--preimagen SHA256_VBR_ORIGEN`: cambia solo los ocultos en la copia privada,
+conserva el origen y valida también el respaldo FAT32; nunca ajusta en silencio.
+
+VBR requiere salto existente válido, BPB coherente y 55 AA. `--preimagen` es el
+SHA-256 del sector lógico, no de toda la partición. Solo permite diferencias en
+OEM [3,11), totales [19,21)/[32,36) y ocultos [28,32); actualiza respaldo FAT32
+si es idéntico. Los perfiles win311/win95 cambian OEM a MSDOS5.0/MSWIN4.0, NO
+instalan código DOS ni prueban arranque. No inventa salto ni firma ausentes, no
+hereda `sudo -S` ni reparación fsck automática de scripts históricos.
+
 ## Pruebas aisladas
 
 ```bash
@@ -176,6 +231,8 @@ python3 i18n.py --comprobar
 python3 -m unittest discover -v
 sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_rescate
 sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_falsa
+python3 -m unittest -v test_particiones test_imagen test_ext4 test_vbr test_hibrido
+sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_tablas test_loop_ext4 test_loop_recorte
 ```
 
 Las pruebas normales usan sparse de 64 MiB, HOME/XDG aislados y dobles, nunca

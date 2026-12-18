@@ -68,11 +68,11 @@ preference file at `~/.config/forja-sd/idioma`. Precedence: `--lang` >
 
 ## Project status
 
-Milestone M2: `medir` and `recortar` under Capacity, alongside M1 diagnostics
-and rescue. Truncation only produces plans; it neither writes tables nor
-publishes to physical media. The inherited short help is preserved to keep
-the existing Spanish interface; new arguments are documented below.
-Next milestones: partitions, bootloaders, QEMU and verified writes.
+Milestone M3 (0.4.0): partition tables, formatting, partition images and FAT VBRs.
+M1/M2 remain available; `recortar` still produces plans without publishing to
+physical media. The inherited short help is preserved to keep the existing
+Spanish interface; new arguments are documented below.
+Next milestones: bootloaders, QEMU and verified writes.
 
 ## Analysis and rescue (M1)
 
@@ -169,6 +169,63 @@ Stable JSON `schema: 1`: `verdict` (`healthy`, `counterfeit`, `inconclusive`),
 A valid plan returns 0, not proof of execution. `--json --dry-run` emits JSON
 without a textual prefix; otherwise the plan is translated.
 
+## Tables, filesystems and images (M3)
+
+```bash
+./forja_sd.sh --tipo disenar --imagen work.img
+./forja_sd.sh --tipo disenar --imagen work.img --json
+./forja_sd.sh --tipo disenar --imagen disk-4kn.img --sector 4096 --json
+./forja_sd.sh --tipo formatear --imagen work.img --particion 1 --formato fat32 --dry-run
+./forja_sd.sh --tipo formatear --imagen work.img --desde 1048576 --bytes 67108864 --formato ext4
+./forja_sd.sh --tipo imagen --imagen work.img --extraer 1 --salida partition.img
+./forja_sd.sh --tipo imagen --imagen work.img --importar 1 partition.img
+./forja_sd.sh --tipo imagen --imagen work.img --importar 1 source.img --origen-particion 2
+./forja_sd.sh --tipo vbr leer --imagen work.img --particion 1 --json
+./forja_sd.sh --tipo vbr leer --imagen work.img --particion 1 --salida vbr.bin
+./forja_sd.sh --tipo vbr escribir --imagen work.img --particion 1 --preimagen VBR_SHA256 --ocultos 63 --totales 32768 --perfil win311
+```
+
+The Partitions menu offers design, format, import and VBR reading, defaulting to
+a plan. All M3 content reads require a TTY phrase; formatting, importing and VBR
+writes additionally require VACIO/RESPALDO. Formatting requires exactly
+`FORMATEAR name bytes` (whole image size). JSON, pipes and root cannot bypass
+consent. Import source and destination require separate authorization.
+
+`disenar` reads DOS with EBR/logical indices starting at 5, GPT with both headers,
+arrays and CRCs, or hybrid tables with mirror comparisons. Valid DOS/GPT tables
+produce declarative sfdisk scripts; `schema: 1` JSON reports concrete overlapping
+ranges and responsible entries. Inconsistent tables → 1; I/O/short reads → 3.
+It does not apply tables. Hybrids are experimental and inspection-only: no script
+is emitted that would silently lose mirrors. An image has unknown physical sector
+size (`null`); `--sector-fisico 4096` can declare 512e geometry without changing
+logical LBA units. For explicit block targets, `disenar --dispositivo PATH` uses
+sysfs geometry and the M1 safety barrier.
+
+M3 mutations only accept regular images without symlinks, hardlinks or attached
+loops. They never format, import or patch VBRs on physical media. The selected
+range is prepared in a private 0700 workspace using mkfs.fat or mkfs.ext4
+(`-t ext2` for EXT2), read-only fsck and blkid, then reinserted through a pinned
+descriptor. Before/after SHA-256 protects the exterior prefix (table) and suffix
+and verifies written bytes. Interruption during reinsertion offers no rollback
+or power-loss atomicity: always retain an external backup. FAT32 needs enough
+space for actual FAT32, not merely a BPB label; hidden sectors must match start.
+
+Extraction uses bounded dd with size/hash verification. Import rejects sources
+larger than the partition; smaller sources preserve the partition tail.
+`--origen-particion N` reads source start/length from its table, supporting both
+LBA 63 and 1 MiB alignment: it never guesses `skip=63`. Incompatible FAT BPB/hidden
+sectors are blocked. To relocate LBA 63 to 2048, explicitly add `--ajustar-bpb
+--preimagen SOURCE_VBR_SHA256`: only hidden sectors change in the private copy;
+the source stays intact and FAT32 backup is checked too. No silent adjustment.
+
+VBR requires an existing valid jump, coherent BPB and 55 AA signature.
+`--preimagen` is the logical-sector SHA-256, not the partition hash. Allowed
+differences are limited to OEM [3,11), totals [19,21)/[32,36) and hidden sectors
+[28,32); matching FAT32 backups are updated too. win311/win95 profiles set OEM
+to MSDOS5.0/MSWIN4.0; they do NOT install DOS boot code or prove bootability.
+Missing jumps/signatures are never invented; historical shared `sudo -S` input
+and automatic fsck repairs are not inherited.
+
 ## Isolated tests
 
 ```bash
@@ -177,6 +234,8 @@ python3 i18n.py --comprobar
 python3 -m unittest discover -v
 sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_rescate
 sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_falsa
+python3 -m unittest -v test_particiones test_imagen test_ext4 test_vbr test_hibrido
+sudo env FORJA_LOOP=1 python3 -m unittest -v test_loop_tablas test_loop_ext4 test_loop_recorte
 ```
 
 Normal tests use 64 MiB sparse files, isolated HOME/XDG and command doubles,

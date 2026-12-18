@@ -1,4 +1,13 @@
 {
+  "m3.consent": "Authorize {path} ({size} bytes): type {phrase}",
+  "m3.loss": "DANGER: data will be lost. Type VACIO for empty media or RESPALDO for a verified external backup.",
+  "m3.missing": "Missing {tool}; install the tool before execution.",
+  "m3.plan": "No content reads or temporary files: {data}",
+  "m3.menu.design": "design (read partition table)",
+  "m3.menu.format": "format partition",
+  "m3.menu.import": "import partition",
+  "m3.menu.partition": "Partition number (empty cancels)",
+  "m3.menu.format_type": "Format: fat32, ext2 or ext4",
   "capacity.volume_loss": "F3 fills free space without formatting or modifying existing files. On fake media, aliasing may destroy them. Use a disposable volume. Type VACIO or RESPALDO for a verified external backup.",
   "capacity.consent": "Measure {path} ({size} bytes), identity: {identity}. Type: {phrase}",
   "capacity.loss": "DANGER: data will be destroyed. Rescue first. Declare an empty medium by typing VACIO, or a verified external backup by typing RESPALDO.",

@@ -1,4 +1,13 @@
 {
+  "m3.consent": "Autoriza {path} ({size} bytes): escribe {phrase}",
+  "m3.loss": "PELIGRO: se perderán datos. Escribe VACIO o RESPALDO externo verificado.",
+  "m3.missing": "Falta {tool}; instala la herramienta antes de ejecutar.",
+  "m3.plan": "Sin leer contenido ni crear temporales: {data}",
+  "m3.menu.design": "diseñar (leer tabla)",
+  "m3.menu.format": "formatear partición",
+  "m3.menu.import": "importar partición",
+  "m3.menu.partition": "Número de partición (vacío cancela)",
+  "m3.menu.format_type": "Formato: fat32, ext2 o ext4",
   "capacity.volume_loss": "F3 llena el espacio libre sin formatear ni modificar archivos existentes. En medios falsos, el alias puede destruirlos. Usa un volumen desechable. Escribe VACIO o RESPALDO externo verificado.",
   "capacity.consent": "Medir {path} ({size} bytes), identidad: {identity}. Escribe: {phrase}",
   "capacity.loss": "PELIGRO: se destruirán los datos. Rescata antes. Declara medio vacío escribiendo VACIO, o respaldo externo verificado escribiendo RESPALDO.",
