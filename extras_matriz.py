@@ -8,7 +8,6 @@ el caso es inconcluyente pase lo que pase. Un caso ausente o bloqueado nunca
 cuenta como verde.
 """
 import argparse
-import hashlib
 import json
 import os
 import stat
@@ -31,18 +30,7 @@ def blocked(reason):
     raise Bloqueo(t('matriz.blocked', 'Matriz bloqueada: {reason}', reason=reason))
 
 
-def sha256_de(ruta):
-    h = hashlib.sha256()
-    fd = os.open(ruta, os.O_RDONLY | os.O_NOFOLLOW)
-    try:
-        while True:
-            trozo = os.read(fd, 1 << 20)
-            if not trozo:
-                break
-            h.update(trozo)
-    finally:
-        os.close(fd)
-    return h.hexdigest()
+sha256_de = common.sha256_de
 
 
 def preparar(caso, carpeta):

@@ -259,7 +259,8 @@ def cmd_qemu(args):
         print('ARTEFACTO=' + registro)
         veredicto, rc, _ = lanzar(orden, registro, args.marca, args.segundos)
         common.salida(args, {'imagen': args.imagen, 'como': como, 'arch': args.arch,
-                             'veredicto': veredicto, 'registro': registro})
+                             'veredicto': veredicto, 'registro': registro,
+                             'sha256': common.sha256_de(args.imagen)})
         return rc
     return common.main_seguro(work)
 

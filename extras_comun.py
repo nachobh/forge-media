@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import json
+import hashlib
 import os
 import shutil
 import stat
@@ -54,6 +55,20 @@ def huella_bloque(path, size, sector):
     if not any(item[0] in ('diskseq', 'device/serial', 'device/cid', 'backing') and len(item) > 1 and item[1] for item in values[2:]):
         fallo('insufficient_block_identity')
     return values
+
+
+def sha256_de(ruta):
+    h = hashlib.sha256()
+    fd = os.open(ruta, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        while True:
+            trozo = os.read(fd, 1 << 20)
+            if not trozo:
+                break
+            h.update(trozo)
+    finally:
+        os.close(fd)
+    return h.hexdigest()
 
 
 def disponible(nombre):

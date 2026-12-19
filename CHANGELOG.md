@@ -6,6 +6,27 @@ el proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [0.9.0] - 2026-12-19
+### Añadido (M6: publicación controlada)
+- `grabar --imagen ARCH --informe ARCH --destino DEV`: exige un informe
+  aprobado (qemu o matriz) de la MISMA imagen (SHA-256 idéntico; informe
+  obsoleto o negativo = rc 2 sin escribir), escribe el tamaño exacto con
+  fsync y relee comparando SHA-256 (relectura que difiere = rc 1). Rechaza
+  destinos cortos, montados (comprobación justo antes de abrir, no solo al
+  plan), discos cambiados (huella estable antes/después; el mtime del
+  respaldo loop cambia al escribir y no cuenta) y fuentes alteradas durante
+  la escritura (rc 3). En bloque exige frase `GRABAR <nombre> <bytes>` en
+  TTY. Señales INT/TERM/HUP → rc 3 sin residuos (escritura directa, sin
+  temporales; retardo de prueba `FORJA_GRABAR_DELAY_MS`).
+- El informe de `qemu` incluye ahora `sha256` de la imagen (regla
+  «informe de la misma imagen»); `sha256_de` pasa a `extras_comun`.
+- Menú Probar: opción 7) grabar.
+- Tests: `test_grabar` (ciclo, obsoleto, negativo, corto, montado, fuente
+  alterada, relectura, mountinfo sintético), `test_interrupciones` (señales
+  reales a subproceso), `test_release` (versión↔CHANGELOG, licencias,
+  paridad i18n, importabilidad) y `test_loop_e2e` (opt-in `FORJA_LOOP=1` +
+  root: imagen → loop → frase por pty → relectura por segundo loop).
+
 ## [0.8.0] - 2026-12-18
 ### Añadido (M5: QEMU y matriz de evidencia)
 - `matriz --casos ARCHIVO.json [--salida DIR]`: ejecuta casos declarados

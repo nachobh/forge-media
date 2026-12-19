@@ -68,7 +68,7 @@ class CliTests(unittest.TestCase):
 
     def test_modo_pendiente_rc2(self):
         with tempfile.TemporaryDirectory() as td:
-            r = run(["--tipo", "grabar"], env_base(td))
+            r = run(["--tipo", "ext4"], env_base(td))
             self.assertEqual(r.returncode, 2)
             self.assertIn("pendiente", r.stderr)
 
