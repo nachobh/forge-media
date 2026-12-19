@@ -68,11 +68,15 @@ preference file at `~/.config/forge-media/idioma`. Precedence: `--lang` >
 
 ## Project status
 
-Milestone M4 (0.5.0): boot loaders, menus and ISO profiles on images and
-files. 0.6.0 is the forge-media rename (SD, USB and hard disks); 0.7.0 adds
-the multiboot flows `expandir`, `agregar` and `qemu`. M1–M3 remain available; `recortar` still produces plans without publishing to
+Milestones M4–M6 are complete (0.9.0): boot loaders, menus and ISO profiles on
+images and files; the forge-media rename (0.6.0, SD, USB and hard disks); the
+multiboot flows `expandir`, `agregar` and `qemu` (0.7.0); the QEMU evidence
+matrix with QMP captures and a verdict engine (0.8.0); and controlled
+publishing `grabar`, which only writes an image whose own boot report was
+approved and verifies the write by re-reading it (0.9.0). M1–M3 remain
+available; `recortar` still produces plans without publishing to
 physical media. The inherited short help preserves the existing Spanish UI;
-M4 modes provide their own `--help`. Next: the QEMU matrix and verified writes.
+M4 modes provide their own `--help`. Next: testing on real x86_64 hardware.
 Legacy identifiers survive the rename on purpose and are stability contracts,
 not oversights: the installed `forja-extlinux/` directory, the `FORJAP01` image
 signature and ISO profile IDs keep working for media forged before the rename.
@@ -315,6 +319,38 @@ Three user-facing flows built on the M1–M4 machinery:
   `lz4` binary when present. Note: `file`-style extensions lie — the corpus's
   `dsl-2024.rc7.lz4.iso` is actually a raw ISO, which magic detection handles
   correctly by doing nothing.
+
+## Evidence matrix and QMP (M5, 0.8.0)
+
+- `matriz --casos ARCHIVO.json [--salida DIR]`: runs declared cases (image,
+  role, architecture, firmware, menu title/labels or marker) and writes
+  `informe.json` with the serial log, the source SHA-256 before/after and
+  per-case screenshots. A source altered during its test makes that case
+  inconclusive no matter what boots; a missing or blocked case never counts as
+  green. Global rc: 1 if any case is negative, 0 only if all are green, 3
+  otherwise.
+- `extras_qmp.py`: minimal QMP client (handshake, `screendump`, `send-key`,
+  `quit`) over a private unix socket; `qemu`/`matriz` add `-qmp` whenever a
+  case asks for screenshots or menu navigation.
+- `extras_veredicto.py`: verdict from the menu title plus ALL its labels
+  matched in the serial with ANSI escapes stripped; rescue/PXE/panic screens
+  mean 1; insufficient evidence means 3.
+
+## Controlled publishing (M6, 0.9.0)
+
+- `grabar --imagen ARCH --informe ARCH --destino DEV`: refuses to write without
+  an approved `qemu`/`matriz` report of the SAME image (identical SHA-256; a
+  stale or negative report is rc 2 and nothing is written). Writes the exact
+  size with fsync, then re-reads and compares SHA-256 (a differing re-read is
+  rc 1). Rejects destinations too short for the image, mounted destinations
+  (re-checked right before opening, not just at plan time), destination disks
+  swapped mid-run (stable fingerprint before/after) and sources altered during
+  the write (rc 3). On a block device it demands the phrase `GRABAR <name>
+  <bytes>` typed in a TTY. INT/TERM/HUP leave rc 3 and no leftovers (direct
+  write, no temporaries).
+- The `qemu` report now carries the image `sha256`, which is what lets
+  `grabar` enforce the "report of this very image" rule.
+- Menu Probar: option 6) matrix, option 7) grabar.
 
 ## Isolated tests
 

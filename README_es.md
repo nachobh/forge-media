@@ -68,12 +68,16 @@ preferencia > es. Para colaborar con traducciones: localiza la clave en
 
 ## Estado del proyecto
 
-Hito M4 (0.5.0): cargadores, menús y perfiles ISO sobre imágenes y
-archivos. La 0.6.0 es el renombrado a forge-media (SD, USB y discos duros); la
-0.7.0 añade los flujos multiboot `expandir`, `agregar` y `qemu`. M1–M3 siguen disponibles; `recortar` sigue produciendo
+Hitos M4–M6 completados (0.9.0): cargadores, menús y perfiles ISO sobre
+imágenes y archivos; el renombrado a forge-media (0.6.0, SD, USB y discos
+duros); los flujos multiboot `expandir`, `agregar` y `qemu` (0.7.0); la matriz
+de evidencia QEMU con capturas QMP y motor de veredictos (0.8.0); y la
+publicación controlada `grabar`, que solo escribe una imagen cuyo propio
+informe de arranque fue aprobado y verifica la escritura releyéndola (0.9.0).
+M1–M3 siguen disponibles; `recortar` sigue produciendo
 planes, sin publicar en metal.
 La ayuda breve heredada se conserva para mantener la interfaz ES existente;
-los modos M4 tienen su propio `--help`. Siguientes hitos: matriz QEMU y grabado.
+los modos M4 tienen su propio `--help`. Siguiente: probar en hardware x86_64 real.
 Identificadores heredados que sobreviven al renombrado a propósito (son
 contratos de estabilidad, no descuidos): el directorio instalado
 `forja-extlinux/`, la firma de imagen `FORJAP01` y los IDs de perfil ISO siguen
@@ -315,6 +319,37 @@ Tres flujos de usuario construidos sobre la maquinaria M1–M4:
   binario `lz4` cuando existe. Nota: las extensiones mienten — la
   `dsl-2024.rc7.lz4.iso` del corpus es en realidad una ISO cruda, y la
   detección por mágicos lo resuelve no haciendo nada.
+
+## Matriz de evidencia y QMP (M5, 0.8.0)
+
+- `matriz --casos ARCHIVO.json [--salida DIR]`: ejecuta casos declarados
+  (imagen, papel, arquitectura, firmware, título/etiquetas de menú o marca) y
+  emite `informe.json` con el serial, el SHA-256 de la fuente antes/después y
+  capturas por caso. Una fuente alterada durante su prueba convierte el caso en
+  inconcluyente pase lo que arranque; un caso ausente o bloqueado nunca cuenta
+  como verde. rc global: 1 si algún caso es negativo, 0 solo si todos son
+  verdes, 3 en otro caso.
+- `extras_qmp.py`: cliente QMP mínimo (handshake, `screendump`, `send-key`,
+  `quit`) sobre un socket unix privado; `qemu`/`matriz` añaden `-qmp` cuando el
+  caso pide capturas o navegación por el menú.
+- `extras_veredicto.py`: veredicto por título de menú + TODAS sus etiquetas
+  encontradas en el serial sin escapes ANSI; pantallas de rescue/PXE/panic → 1;
+  evidencia insuficiente → 3.
+
+## Publicación controlada (M6, 0.9.0)
+
+- `grabar --imagen ARCH --informe ARCH --destino DEV`: se niega a escribir sin
+  un informe `qemu`/`matriz` aprobado de la MISMA imagen (SHA-256 idéntico;
+  informe obsoleto o negativo = rc 2 sin escribir nada). Escribe el tamaño
+  exacto con fsync y relee comparando SHA-256 (relectura que difiere = rc 1).
+  Rechaza destinos más cortos que la imagen, destinos montados (comprobado
+  justo antes de abrir, no solo al planificar), discos de destino cambiados a
+  mitad (huella estable antes/después) y fuentes alteradas durante la escritura
+  (rc 3). En bloque exige la frase `GRABAR <nombre> <bytes>` escrita en un TTY.
+  INT/TERM/HUP dejan rc 3 sin residuos (escritura directa, sin temporales).
+- El informe de `qemu` incluye ahora el `sha256` de la imagen, que es lo que
+  permite a `grabar` aplicar la regla «informe de esta misma imagen».
+- Menú Probar: opción 6) matriz, opción 7) grabar.
 
 ## Pruebas aisladas
 
