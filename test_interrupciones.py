@@ -31,13 +31,28 @@ class Interrupciones(unittest.TestCase):
 
     def _lanzar_y_interrumpir(self, senal):
         env = dict(os.environ, FORJA_GRABAR_DELAY_MS='40')
+        t0 = os.stat(self.dest).st_mtime_ns
         proc = subprocess.Popen(
             [sys.executable, os.path.join(AQUI, 'extras_grabar.py'), 'grabar',
              '--imagen', self.img, '--informe', self.inf, '--destino', self.dest],
             cwd=AQUI, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        time.sleep(0.25)  # en plena escritura (8 trozos de 1 MiB con retardo)
+        # En placas lentas el arranque de Python supera cualquier sleep fijo:
+        # se señala en cuanto el destino recibe el primer byte escrito, lo que
+        # garantiza handler instalado y escritura en curso.
+        limite = time.monotonic() + 90
+        while time.monotonic() < limite:
+            if os.stat(self.dest).st_mtime_ns > t0:
+                break
+            if proc.poll() is not None:
+                _, err = proc.communicate(timeout=10)
+                self.fail('el proceso murió antes de escribir: '
+                          + err.decode('utf-8', 'replace'))
+            time.sleep(0.05)
+        else:
+            proc.kill()
+            self.fail('la escritura nunca comenzó')
         proc.send_signal(senal)
-        salida, _ = proc.communicate(timeout=30)
+        salida, _ = proc.communicate(timeout=60)
         return proc.returncode, salida
 
     def test_sigterm_interrumpe_sin_residuos(self):
